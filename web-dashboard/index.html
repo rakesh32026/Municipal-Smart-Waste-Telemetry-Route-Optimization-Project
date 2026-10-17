@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoClean - Smart Waste Telemetry & Route Optimization</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Header Navbar -->
+        <header class="navbar">
+            <div class="brand">
+                <div class="brand-icon"><i class="fa-solid fa-recycle"></i></div>
+                <div class="brand-text">
+                    <h1>EcoClean <span>Municipal Solutions</span></h1>
+                    <p>IoT Bin Telemetry & Intelligent Route Optimization System</p>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <div class="topology-badge">
+                    <span class="pulse-dot"></span>
+                    <span>Eureka Gateway Routing (Port 8080)</span>
+                </div>
+                <div class="auth-status-chip" id="authStatusChip">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span id="userStatusText">Not Authenticated</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Eureka Microservice Topology Bar -->
+        <section class="topology-bar">
+            <div class="topology-title"><i class="fa-solid fa-network-wired"></i> Eureka Microservice Mesh:</div>
+            <div class="service-cards">
+                <div class="service-card active" id="svc-eureka">
+                    <div class="svc-name">Eureka Registry</div>
+                    <div class="svc-port">:8761</div>
+                    <div class="svc-status">UP</div>
+                </div>
+                <div class="service-card active" id="svc-gateway">
+                    <div class="svc-name">API Gateway</div>
+                    <div class="svc-port">:8080</div>
+                    <div class="svc-status">UP</div>
+                </div>
+                <div class="service-card active" id="svc-auth">
+                    <div class="svc-name">Auth Service</div>
+                    <div class="svc-port">:8081</div>
+                    <div class="svc-status">JWT SECURE</div>
+                </div>
+                <div class="service-card active" id="svc-bin">
+                    <div class="svc-name">Bin Monitoring</div>
+                    <div class="svc-port">:8082</div>
+                    <div class="svc-status">TELEMETRY ON</div>
+                </div>
+                <div class="service-card active" id="svc-collection">
+                    <div class="svc-name">Collection Service</div>
+                    <div class="svc-port">:8083</div>
+                    <div class="svc-status">DISPATCH ACTIVE</div>
+                </div>
+                <div class="service-card active" id="svc-route">
+                    <div class="svc-name">Route Optimization</div>
+                    <div class="svc-port">:8084</div>
+                    <div class="svc-status">SOLVER READY</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <main class="main-grid">
+            <!-- Left Panel: Auth Console & IoT Telemetry Ingestion -->
+            <div class="grid-column column-left">
+                
+                <!-- JWT Authentication Panel -->
+                <div class="card auth-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-key"></i> JWT Municipal Auth Console</h2>
+                        <span class="badge badge-info">OAuth2 / JWT</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="auth-tabs">
+                            <button class="tab-btn active" onclick="switchAuthTab('login')">Operator Login</button>
+                            <button class="tab-btn" onclick="switchAuthTab('register')">New User Register</button>
+                        </div>
+
+                        <!-- Login Form -->
+                        <form id="loginForm" class="auth-form" onsubmit="handleLogin(event)">
+                            <div class="form-group">
+                                <label>Username</label>
+                                <input type="text" id="loginUsername" value="admin" required placeholder="e.g. admin or driver1">
+                            </div>
+                            <div class="form-group">
+                                <label>Password</label>
+                                <input type="password" id="loginPassword" value="admin123" required>
+                            </div>
+                            <div class="quick-credentials">
+                                <small>Quick Seeding Creds: </small>
+                                <button type="button" class="btn-chip" onclick="fillCreds('admin', 'admin123')">Admin</button>
+                                <button type="button" class="btn-chip" onclick="fillCreds('driver1', 'driver123')">Driver 1</button>
+                                <button type="button" class="btn-chip" onclick="fillCreds('driver2', 'driver123')">Driver 2</button>
+                            </div>
+                            <button type="submit" class="btn btn-primary full-width">
+                                <i class="fa-solid fa-right-to-bracket"></i> Generate JWT Token
+                            </button>
+                        </form>
+
+                        <!-- Register Form -->
+                        <form id="registerForm" class="auth-form hidden" onsubmit="handleRegister(event)">
+                            <div class="form-group">
+                                <label>Username</label>
+                                <input type="text" id="regUsername" required placeholder="driver_name">
+                            </div>
+                            <div class="form-group">
+                                <label>Password</label>
+                                <input type="password" id="regPassword" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Role</label>
+                                <select id="regRole">
+                                    <option value="DRIVER">DRIVER (Field Collector)</option>
+                                    <option value="ADMIN">ADMIN (Municipal Controller)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Full Name</label>
+                                <input type="text" id="regFullName" placeholder="John Doe">
+                            </div>
+                            <button type="submit" class="btn btn-success full-width">
+                                <i class="fa-solid fa-user-plus"></i> Register User & Obtain Token
+                            </button>
+                        </form>
+
+                        <!-- Active Token Output Box -->
+                        <div class="token-box hidden" id="tokenBox">
+                            <div class="token-header">
+                                <span><i class="fa-solid fa-shield-halved"></i> Active Bearer Token</span>
+                                <button onclick="copyToken()" class="btn-icon" title="Copy Token"><i class="fa-regular fa-copy"></i></button>
+                            </div>
+                            <div class="token-code" id="tokenString">Bearer ...</div>
+                            <div class="token-details" id="tokenDetails">Role: ADMIN | Valid: True</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- IoT Telemetry Simulator Card -->
+                <div class="card telemetry-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-satellite-dish"></i> IoT Telemetry Ingestion</h2>
+                        <span class="badge badge-warning">High Frequency</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="section-desc">Simulate real-time IoT bin sensor updates to trigger automated capacity threshold alerts (> 80%).</p>
+                        
+                        <div class="form-group">
+                            <label>Target Bin ID</label>
+                            <select id="telemetryBinSelect" onchange="syncTelemetryBinValue()">
+                                <option value="1">Bin #1 - Central Park Plaza (35%)</option>
+                                <option value="2">Bin #2 - Downtown Metro Terminal (85.5%)</option>
+                                <option value="3">Bin #3 - Tech District (62%)</option>
+                                <option value="4">Bin #4 - Harbor Bay Promenade (91%)</option>
+                                <option value="5">Bin #5 - University Campus (15%)</option>
+                            </select>
+                        </div>
+
+                        <div class="slider-group">
+                            <div class="slider-label">
+                                <span>Simulated Fill Level</span>
+                                <span id="fillLevelValue" class="fill-val">85.0%</span>
+                            </div>
+                            <input type="range" id="fillLevelSlider" min="0" max="100" value="85" oninput="updateFillSliderValue(this.value)">
+                            <div class="slider-ticks">
+                                <span>0% (Empty)</span>
+                                <span class="amber-tick">60% (Alert)</span>
+                                <span class="red-tick">80% (Threshold)</span>
+                                <span>100% (Full)</span>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-warning full-width" onclick="transmitTelemetry()">
+                            <i class="fa-solid fa-tower-broadcast"></i> Transmit Telemetry Packet (POST /bins/{id}/telemetry)
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Middle Panel: Real-Time Bins Telemetry Monitoring -->
+            <div class="grid-column column-middle">
+                
+                <div class="card bins-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-dumpster"></i> Smart Waste Bins Telemetry Monitor</h2>
+                        <div class="header-actions">
+                            <button class="btn btn-sm btn-outline" onclick="loadBinsData()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                            <button class="btn btn-sm btn-danger" onclick="filterOverflowingBins()"><i class="fa-solid fa-triangle-exclamation"></i> Overflowing (>80%)</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="bin-stats-bar">
+                            <div class="stat-pill"><span class="stat-num" id="statTotalBins">5</span> Total Bins</div>
+                            <div class="stat-pill normal"><span class="stat-num" id="statNormalBins">2</span> Normal</div>
+                            <div class="stat-pill alert"><span class="stat-num" id="statAlertBins">1</span> Alert (>60%)</div>
+                            <div class="stat-pill full"><span class="stat-num" id="statFullBins">2</span> Full (>80%)</div>
+                        </div>
+
+                        <!-- Live Bins List -->
+                        <div class="bins-grid" id="binsContainer">
+                            <!-- Injected dynamically via app.js -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Panel: Collection Dispatch Board & Route Optimization Visualizer -->
+            <div class="grid-column column-right">
+                
+                <!-- Collection Scheduling Card -->
+                <div class="card dispatch-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-truck-pickup"></i> Driver Pickup Dispatch Board</h2>
+                        <span class="badge badge-success">Collection Service</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="dispatch-form">
+                            <div class="form-row">
+                                <div class="form-group flex-1">
+                                    <label>Select Bin for Collection</label>
+                                    <select id="dispatchBinSelect">
+                                        <option value="2">Bin #2 - Downtown Metro (85.5%)</option>
+                                        <option value="4">Bin #4 - Harbor Bay (91.0%)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Assign Field Driver</label>
+                                    <select id="dispatchDriverSelect">
+                                        <option value="1">John EcoDriver (Driver #1)</option>
+                                        <option value="2">Sarah CleanRoute (Driver #2)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button class="btn btn-accent full-width" onclick="dispatchPickupTask()">
+                                <i class="fa-solid fa-paper-plane"></i> Dispatch Pickup Task (POST /collections/schedule)
+                            </button>
+                        </div>
+
+                        <!-- Active Collections Table -->
+                        <div class="table-responsive">
+                            <table class="data-table" id="collectionsTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Bin</th>
+                                        <th>Driver</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="collectionsTbody">
+                                    <!-- Injected dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Route Optimization Solver Card -->
+                <div class="card route-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-route"></i> Transit Route Optimization Solver</h2>
+                        <span class="badge badge-purple">TSP Heuristic</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="route-controls">
+                            <div class="form-row align-end">
+                                <div class="form-group flex-1">
+                                    <label>Target Driver</label>
+                                    <select id="routeDriverSelect">
+                                        <option value="1">Driver #1 (John EcoDriver)</option>
+                                        <option value="2">Driver #2 (Sarah CleanRoute)</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-purple" onclick="generateOptimizedRoute()">
+                                    <i class="fa-solid fa-compass"></i> Calculate Route
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Optimized Route Display Box -->
+                        <div class="route-solution-box" id="routeSolutionBox">
+                            <div class="solution-summary">
+                                <div class="sum-item"><i class="fa-solid fa-road"></i> Total: <strong id="routeDist">6.4 km</strong></div>
+                                <div class="sum-item"><i class="fa-solid fa-clock"></i> Est Time: <strong id="routeTime">18 mins</strong></div>
+                                <div class="sum-item"><i class="fa-solid fa-flag"></i> Status: <span class="badge badge-success" id="routeStatusBadge">ACTIVE</span></div>
+                            </div>
+
+                            <div class="waypoints-timeline" id="waypointsTimeline">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
