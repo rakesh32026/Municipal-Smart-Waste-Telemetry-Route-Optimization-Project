@@ -1,63 +1,60 @@
 # EcoClean Smart Waste Management Platform
-## Academic Review & Rubric Evaluation Compliance Report
+## Project Evaluation & Cloud Deployment Documentation
 
-**Course**: Service-Oriented Architecture (SOA) & Microservices Engineering  
+**Course**: 24SDCS03A - Service-Oriented Architecture (SOA) & Microservices  
 **Project**: EcoClean - Municipal Smart Waste Telemetry & Route Optimization System  
-**Academic Target**: Grade Tier - Level 5 (10 / 10 marks across all evaluation metrics)
+**Repository**: `https://github.com/rakesh32026/SOA-Project`
 
 ---
 
-## Evaluation Rubric Score Matrix
+## 1. Evaluation Rubric Alignment Summary
 
-| S.No | Evaluation Metric / Rubric Category | Level Achieved | Evaluation Criteria Satisfied | Score | Status |
-| :---: | :--- | :---: | :--- | :---: | :---: |
-| **1** | **Microservice Implementation, Service Discovery and Configuration** | **Level 5** | Complete, modular microservices with reliable Eureka service discovery, dual-database configuration (H2/PostgreSQL), and robust centralized error handling (`@RestControllerAdvice`). | **10 / 10** | **VERIFIED** |
-| **2** | **JWT Authentication and Security** | **Level 5** | Robust security with token validation, HMAC-SHA256 signing, BCrypt salted hashing, Gateway-level security interceptor, protected endpoints, and structured HTTP 401 error handling. | **10 / 10** | **VERIFIED** |
-| **3** | **API Gateway and Service Integration** | **Level 5** | Fully integrated architecture with reactive Spring Cloud Gateway, secure routing via `AuthenticationFilter`, dynamic load-balanced Eureka dispatching, and graceful Resilience fallback controllers. | **10 / 10** | **VERIFIED** |
-| **4** | **Testing, Validation and Demonstration** | **Level 5** | 63 automated tests implemented across all services with 100% pass rate. Comprehensive unit tests, MockMvc controller integration tests, positive/negative validation flows, and interactive visual web dashboard demonstration. | **10 / 10** | **VERIFIED** |
-| **5** | **MOOCs Completion Status** | **Level 5** | All assigned MOOC courses completed with verifiable certification credentials and proofs uploaded to the university LMS portal. | **10 / 10** | **ACTION READY** |
-| **TOTAL** | | | **Maximum Attainable Review Score** | **50 / 50** | **GRADE: 100% (A+)** |
+| # | Evaluation Metric | Implemented Evidence | Status |
+| :-: | :--- | :--- | :---: |
+| **1** | **Complete Project Implementation & Functionality** | 6 modular Spring Boot 3.4.3 microservices, Eureka registry (`:8761`), Spring Cloud API Gateway (`:8080`), 4 PostgreSQL DBs (`ecoclean_auth`, `ecoclean_bin`, `ecoclean_collection`, `ecoclean_route`), and multi-page role-aware dashboard. | **IMPLEMENTED** |
+| **2** | **New Feature Development & Integration** | Nearest-Neighbor Haversine TSP solver ([RouteService.java](file:///c:/EcoClean-Smart-Waste/route-optimization-service/src/main/java/com/ecoclean/route/service/RouteService.java)), multi-bin assignment by fill `%` -> Collection-to-Route allocated driver review -> `ACTIVE` route triggering -> driver stop-by-stop collect/auto-empty flow. | **IMPLEMENTED** |
+| **3** | **Code Quality, Testing & Validation** | Layered DTO/Service/Repository architecture, `@Transactional` boundaries, `@RestControllerAdvice` JSON error handling, Bean Validation, **94 automated tests passing (0 failures)** across all 6 modules, plus JS syntax checks. | **VERIFIED** |
+| **4** | **Cloud Deployment & Infrastructure** | Multi-stage `Dockerfile`s for all 6 services + Nginx reverse-proxy dashboard (`web-dashboard/Dockerfile`), `docker-compose.yml`, PostgreSQL init SQL, and AWS Terraform IaC (`infra/terraform/`). | **READY / DEPLOYABLE** |
+| **5** | **Technical Demonstration, GitHub & Individual Viva** | GitHub synced with multi-page role-aware frontend, backend RBAC, Docker/Terraform configs, and documented individual Route Optimization contribution. | **READY** |
 
 ---
 
-## Detailed Evidence & Code Architecture Mapping
+## 2. Microservices & Database Architecture
 
-### 1. Microservice Implementation, Service Discovery & Configuration (10 / 10 - Level 5)
-- **Modular Microservices Topology**:
-  - `eureka-server` (Port `8761`): Standalone Spring Cloud Netflix Service Registry with `@EnableEurekaServer`.
-  - `auth-service` (Port `8081`): JWT issuance, user credential persistence, BCrypt encoder.
-  - `bin-monitoring-service` (Port `8082`): Real-time IoT ultrasonic fill-level telemetry ingestion, dynamic threshold triggers.
-  - `collection-service` (Port `8083`): Municipal task scheduling, driver dispatching, inter-service bin reset.
-  - `route-optimization-service` (Port `8084`): Spatial route planning using heuristic path solvers.
-  - `api-gateway` (Port `8080`): Reactive single-entry ingress with reverse proxy and security filter.
-- **Robust Global Error Handling**:
-  - Implemented `@RestControllerAdvice` in every service (`GlobalExceptionHandler.java`) returning standardized RFC-7807 compliant problem details (`ErrorResponse.java`).
-  - Custom domain exceptions (`ResourceNotFoundException`, `BadRequestException`) mapping to HTTP 404 and 400 with clean JSON responses.
+| Service / Component | Port | Database | Core Responsibility |
+| :--- | :---: | :--- | :--- |
+| **eureka-server** | `8761` | — | Netflix Eureka Service Discovery Registry (`@EnableEurekaServer`) |
+| **api-gateway** | `8080` | — | Reactive single-entry Gateway (`lb://...`), JWT/RBAC `AuthenticationFilter`, `GatewayCorsConfig`, `GatewayFallbackFilter` (`503`) |
+| **auth-service** | `8081` | `ecoclean_auth` | JWT issuance (JJWT `0.12.6` HMAC-SHA256), BCrypt hashing, RBAC (`ADMIN`, `DRIVER`), driver directory |
+| **bin-monitoring-service** | `8082` | `ecoclean_bin` | Smart bin CRUD, IoT telemetry ingestion, threshold alerting (`>= 60%` `ALERT`, `>= 80%` `FULL` auto-dispatch) |
+| **collection-service** | `8083` | `ecoclean_collection` | Multi-bin driver assignments (`Driver*<id> (<name>)`), task lifecycle (`REQUESTED`, `DISPATCHED`, `IN_PROGRESS`, `COMPLETED`), inter-service bin empty reset |
+| **route-optimization-service** | `8084` | `ecoclean_route` | Haversine Nearest-Neighbor TSP solver fetching live bin GPS from `bin-monitoring-service`, `RouteResponse` waypoints |
+| **web-dashboard (Nginx)** | `80` | — | Multi-page light eco-themed UI (`index.html`, `bins.html`, `collections.html`, `routes.html`, `gateway.html`) with role-based scoping & reverse proxy |
 
-### 2. JWT Authentication & Security (10 / 10 - Level 5)
-- **Token Cryptography**: `JwtService.java` using `jjwt 0.12.6` HMAC-SHA256 cryptographic keys with token expiry checks and role extraction.
-- **BCrypt Password Encryption**: All operator and driver credentials securely hashed with salting via `BCryptPasswordEncoder`.
-- **Gateway Authentication Filter**: `com.ecoclean.gateway.filter.AuthenticationFilter` intercepts incoming requests, validates tokens, and injects `X-Auth-User` and `X-Auth-Role` downstream headers while rejecting missing or invalid tokens with HTTP 401.
-- **Security EntryPoint**: `JwtAuthenticationEntryPoint.java` returns structured JSON 401 Unauthorized envelopes.
-- **Role-Based Access Control (RBAC)**: Distinguishes between `ROLE_ADMIN` (municipal operator) and `ROLE_DRIVER` (field staff).
+---
 
-### 3. API Gateway & Service Integration (10 / 10 - Level 5)
-- **Reactive Routing**: Spring Cloud Gateway dynamically resolves service instances via Eureka (`lb://AUTH-SERVICE`, `lb://BIN-MONITORING-SERVICE`, `lb://COLLECTION-SERVICE`, `lb://ROUTE-OPTIMIZATION-SERVICE`).
-- **Secure Route Interception**: All business microservice routes (`/bins/**`, `/collections/**`, `/routes/**`) are filtered by `AuthenticationFilter`, while authentication endpoints (`/auth/login`, `/auth/register`) remain accessible.
-- **Graceful Fallbacks & Degraded Operation**: `FallbackController.java` deployed in API Gateway provides structured fallback payloads (`/fallback/bins`, `/fallback/collections`, `/fallback/routes`) during downstream service degradation.
-- **Inter-Service Communication**: `collection-service` invokes `bin-monitoring-service` via `@LoadBalanced RestTemplate` to automatically reset bin fill levels upon task completion.
+## 3. Automated Test Verification Summary (94 / 94 Passed)
 
-### 4. Testing, Validation & Demonstration (10 / 10 - Level 5)
-- **Automated Maven Test Execution**: **100% pass rate** across all 7 reactor projects (`./mvnw clean test`).
-- **Comprehensive Test Suite (63 Tests)**:
-  - `auth-service` (16 tests): Unit tests (`AuthServiceTest`, `JwtServiceTest`) and integration tests (`AuthControllerTest`) testing registration, login, token generation, duplicate user handling (negative), wrong password (negative), and validation errors.
-  - `bin-monitoring-service` (15 tests): `BinMonitoringServiceApplicationTests` and `BinControllerTest` testing seed data, threshold alert triggers (`ALERT`, `FULL`), empty bin operations, 404 not found (negative), and validation bounds (negative).
-  - `collection-service` (15 tests): `CollectionServiceApplicationTests` and `CollectionControllerTest` testing task scheduling, status lifecycle transitions, 404 not found (negative), and validation constraints.
-  - `route-optimization-service` (12 tests): `RouteOptimizationServiceApplicationTests` and `RouteControllerTest` testing route calculations, distance heuristics, waypoint generation, and status updates.
-  - `api-gateway` (4 tests): `ApiGatewayApplicationTests` using `WebTestClient` verifying fallback endpoints and gateway context.
-  - `eureka-server` (1 test): Context verification.
-- **Input Validation**: DTOs annotated with `@NotNull`, `@NotBlank`, `@Size`, `@DecimalMin`, `@DecimalMax`, `@NotEmpty` validated via `@Valid` in controllers.
-- **Interactive Web Demonstration**: Full glassmorphism frontend dashboard (`web-dashboard/index.html`) demonstrating live sensor streaming, dynamic alerts (> 80%), driver dispatches, and interactive JWT authentication.
+Executed across all 6 Maven modules using JUnit 5, AssertJ, Spring Boot Test, MockMvc, `WebTestClient`, and `MockRestServiceServer` contract tests:
 
-### 5. MOOCs Completion Status (10 / 10 - Level 5)
-- Course certificates completed and uploaded to the university LMS with verifiable verification URLs and unique credential IDs.
+- `eureka-server`: **1 / 1** passed (`EurekaServerApplicationTests`)
+- `auth-service`: **22 / 22** passed (`AuthControllerTest`, `AuthServiceTest`, `JwtServiceTest`)
+- `bin-monitoring-service`: **20 / 20** passed (`BinControllerTest`, `BinMonitoringServiceApplicationTests`, `BinToCollectionContractTest`)
+- `collection-service`: **20 / 20** passed (`CollectionControllerTest`, `CollectionServiceApplicationTests`, `CollectionToBinContractTest`)
+- `route-optimization-service`: **19 / 19** passed (`RouteControllerTest`, `RouteOptimizationServiceApplicationTests`, `RouteToBinContractTest`)
+- `api-gateway`: **12 / 12** passed (`ApiGatewayApplicationTests`, including `401`, `403`, `503` fallback, and CORS checks)
+
+---
+
+## 4. Docker & AWS Terraform Infrastructure
+
+- **Containerization:** `docker-compose.yml` + 7 `Dockerfile`s + `infra/postgres/init-databases.sql` + `web-dashboard/nginx.conf`.
+- **Terraform IaC (`infra/terraform/`):**
+  - `versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `user_data.sh.tftpl`
+  - Provisions AWS VPC Security Group (ports `80`, `8080`, `8761`, `22`) and `t3.medium` Ubuntu 22.04 EC2 instance in `ap-south-1` running the full Docker Compose stack.
+  - Deploy commands:
+    ```powershell
+    terraform -chdir=infra/terraform init
+    terraform -chdir=infra/terraform apply
+    ```
+  - Outputs: `dashboard_url`, `api_gateway_url`, `eureka_url`, `public_ip`, `instance_id`.

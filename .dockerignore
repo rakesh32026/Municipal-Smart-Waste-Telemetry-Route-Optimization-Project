@@ -1,0 +1,8 @@
+**/target/
+.metadata/
+.vscode/
+.git/
+*.log
+*.class
+docs/
+infra/

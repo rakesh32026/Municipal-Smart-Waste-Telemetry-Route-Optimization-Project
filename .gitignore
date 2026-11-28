@@ -17,3 +17,12 @@ target/
 *.log
 .DS_Store
 Thumbs.db
+
+# Environment & Terraform state / secrets
+.env
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log

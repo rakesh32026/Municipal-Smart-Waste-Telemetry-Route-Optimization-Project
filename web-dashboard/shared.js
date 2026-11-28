@@ -1,4 +1,6 @@
-const DEFAULT_GATEWAY_URL = 'http://localhost:8080';
+const isLocalDevOrigin = window.location.protocol === 'file:'
+    || (['localhost', '127.0.0.1'].includes(window.location.hostname) && !['', '80', '443'].includes(window.location.port));
+const DEFAULT_GATEWAY_URL = isLocalDevOrigin ? 'http://localhost:8080' : window.location.origin;
 const DIRECT_SERVICE_URLS = {
     auth: 'http://localhost:8081',
     bin: 'http://localhost:8082',

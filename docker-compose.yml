@@ -1,0 +1,182 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ecoclean-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    container_name: ecoclean-eureka
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: ecoclean-auth
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ecoclean_auth
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      JWT_SECRET: ${JWT_SECRET:-EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  bin-monitoring-service:
+    build:
+      context: .
+      dockerfile: bin-monitoring-service/Dockerfile
+    container_name: ecoclean-bin
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ecoclean_bin
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      JWT_SECRET: ${JWT_SECRET:-EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-EcoCleanGatewaySecret2026InternalTrustKey}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-EcoCleanServiceSecret2026InternalTrustKey}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  collection-service:
+    build:
+      context: .
+      dockerfile: collection-service/Dockerfile
+    container_name: ecoclean-collection
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ecoclean_collection
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      JWT_SECRET: ${JWT_SECRET:-EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-EcoCleanGatewaySecret2026InternalTrustKey}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-EcoCleanServiceSecret2026InternalTrustKey}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  route-optimization-service:
+    build:
+      context: .
+      dockerfile: route-optimization-service/Dockerfile
+    container_name: ecoclean-route
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ecoclean_route
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      JWT_SECRET: ${JWT_SECRET:-EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-EcoCleanGatewaySecret2026InternalTrustKey}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-EcoCleanServiceSecret2026InternalTrustKey}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: ecoclean-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      JWT_SECRET: ${JWT_SECRET:-EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:-EcoCleanGatewaySecret2026InternalTrustKey}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      bin-monitoring-service:
+        condition: service_started
+      collection-service:
+        condition: service_started
+      route-optimization-service:
+        condition: service_started
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+  web-dashboard:
+    build:
+      context: .
+      dockerfile: web-dashboard/Dockerfile
+    container_name: ecoclean-dashboard
+    ports:
+      - "80:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - ecoclean-net
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  ecoclean-net:
+    driver: bridge
