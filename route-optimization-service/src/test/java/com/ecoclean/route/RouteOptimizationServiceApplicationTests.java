@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.List;
 
 @SpringBootTest
@@ -101,5 +103,7 @@ class RouteOptimizationServiceApplicationTests {
         Assertions.assertEquals("2,4", route.getAssignedBins());
         Assertions.assertTrue(route.getTotalDistanceKm() > 5.0 && route.getTotalDistanceKm() < 8.0);
         Assertions.assertTrue(route.getWaypointsJson().contains("Downtown Metro Terminal"));
+        assertThat(route.getTotalDistanceKm()).isBetween(5.0, 8.0);
+        assertThat(route.getWaypointsJson()).contains("Downtown Metro Terminal", "Harbor Bay Promenade");
     }
 }
