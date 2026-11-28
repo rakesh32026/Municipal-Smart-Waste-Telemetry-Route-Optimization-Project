@@ -12,14 +12,24 @@ let mockBins = [
 ];
 
 let mockCollections = [
-    { collectionId: 101, binId: 2, driverId: 1, status: "DISPATCHED", notes: "High urgency pickup" },
-    { collectionId: 102, binId: 4, driverId: 2, status: "REQUESTED", notes: "Promenade overflow" }
+    { collectionId: 101, binId: 2, driverId: 2, status: "DISPATCHED", notes: "High urgency pickup" },
+    { collectionId: 102, binId: 4, driverId: 3, status: "REQUESTED", notes: "Promenade overflow" }
 ];
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     initAuthUI();
     loadBinsData();
     loadCollectionsData();
+    loadDriversData();
 });
 
 // Auth Handlers
@@ -85,6 +95,7 @@ async function handleLogin(e) {
             localStorage.setItem('ecoclean_token', authToken);
             localStorage.setItem('ecoclean_user', JSON.stringify(currentUser));
             initAuthUI();
+            await Promise.all([loadBinsData(), loadCollectionsData(), loadDriversData()]);
             alert(`JWT Authentication Successful! Logged in as ${data.username} (${data.role})`);
         } else {
             fallbackMockLogin(username);
@@ -94,44 +105,66 @@ async function handleLogin(e) {
     }
 }
 
-function fallbackMockLogin(username) {
-    const role = username.includes('driver') ? 'DRIVER' : 'ADMIN';
+function fallbackMockLogin(username, role = null, fullName = null) {
+    const userRole = role || (username.includes('driver') ? 'DRIVER' : 'ADMIN');
+    const userFullName = fullName || (userRole === 'DRIVER' ? (username.charAt(0).toUpperCase() + username.slice(1)) : "Eco Operator");
     authToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJBRE1JTiJ9.mockJwtSignature2026";
-    currentUser = { id: 1, username: username, role: role, fullName: "Eco Operator" };
+    currentUser = { id: Math.floor(Math.random() * 500) + 10, username: username, role: userRole, fullName: userFullName };
     localStorage.setItem('ecoclean_token', authToken);
     localStorage.setItem('ecoclean_user', JSON.stringify(currentUser));
     initAuthUI();
-    alert(`[Demo Mode] Simulated JWT Authentication for ${username} (${role})`);
+    alert(`[Demo Mode] Simulated JWT Authentication for ${username} (${userRole})`);
 }
 
 async function handleRegister(e) {
     e.preventDefault();
-    const username = document.getElementById('regUsername').value;
+    const username = document.getElementById('regUsername').value.trim();
     const password = document.getElementById('regPassword').value;
+    const email = (document.getElementById('regEmail')?.value || '').trim() || `${username}@ecoclean.org`;
     const role = document.getElementById('regRole').value;
-    const fullName = document.getElementById('regFullName').value;
+    const fullName = (document.getElementById('regFullName').value || '').trim() || username;
+
+    let registeredDriver = {
+        id: Math.floor(Math.random() * 800) + 10,
+        username,
+        email,
+        role,
+        fullName
+    };
 
     try {
         const response = await fetch(`${GATEWAY_URL}/auth/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password, role, fullName })
+            body: JSON.stringify({ username, password, email, role, fullName })
         });
 
         if (response.ok) {
             const data = await response.json();
+            registeredDriver = {
+                id: data.id || registeredDriver.id,
+                username: data.username || username,
+                email: data.email || email,
+                role: data.role || role,
+                fullName: data.fullName || fullName
+            };
             authToken = data.token;
             currentUser = data;
             localStorage.setItem('ecoclean_token', authToken);
             localStorage.setItem('ecoclean_user', JSON.stringify(currentUser));
             initAuthUI();
-            alert(`User ${username} registered successfully! JWT Token issued.`);
+            alert(`🎉 User "${username}" (${role}) registered successfully! JWT Token issued.`);
         } else {
-            fallbackMockLogin(username);
+            fallbackMockLogin(username, role, fullName);
         }
     } catch (err) {
-        fallbackMockLogin(username);
+        fallbackMockLogin(username, role, fullName);
     }
+
+    if (role === 'DRIVER') {
+        saveCustomDriver(registeredDriver);
+    }
+    await loadDriversData();
 }
 
 function copyToken() {
@@ -182,7 +215,7 @@ function renderBins(bins) {
                     ${bin.status || (fill >= 80 ? 'FULL' : fill >= 60 ? 'ALERT' : 'NORMAL')}
                 </span>
             </div>
-            <div class="bin-location"><i class="fa-solid fa-location-dot"></i> ${bin.location}</div>
+            <div class="bin-location"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(bin.location)}</div>
             <div class="gauge-bar-bg">
                 <div class="gauge-bar-fill ${statusClass}" style="width: ${fill}%;"></div>
             </div>
@@ -268,7 +301,7 @@ async function emptyBinAction(binId) {
             method: 'PUT',
             headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
         });
-    } catch (e) {}
+    } catch (e) { }
 
     updateLocalBinTelemetry(binId, 0.0);
     renderBins(mockBins);
@@ -284,7 +317,7 @@ async function loadCollectionsData() {
         if (res.ok) {
             mockCollections = await res.json();
         }
-    } catch (e) {}
+    } catch (e) { }
     renderCollections();
 }
 
@@ -344,9 +377,35 @@ async function dispatchPickupTask() {
 
 async function completeTask(collectionId) {
     const task = mockCollections.find(c => c.collectionId === collectionId);
+    let backendUpdated = false;
+
+    try {
+        const res = await fetch(`${GATEWAY_URL}/collections/${collectionId}/status`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {})
+            },
+            body: JSON.stringify({ status: 'COMPLETED' })
+        });
+        if (res.ok) {
+            const updated = await res.json();
+            if (task) {
+                Object.assign(task, updated);
+            }
+            backendUpdated = true;
+        }
+    } catch (e) {
+        console.warn('Could not persist collection completion to gateway:', e);
+    }
+
     if (task) {
         task.status = 'COMPLETED';
-        emptyBinAction(task.binId);
+        if (backendUpdated) {
+            await loadBinsData();
+        } else {
+            await emptyBinAction(task.binId);
+        }
     }
     renderCollections();
 }
@@ -372,7 +431,7 @@ async function generateOptimizedRoute() {
             renderRouteSolution(route, binList);
             return;
         }
-    } catch (e) {}
+    } catch (e) { }
 
     renderRouteSolution({
         totalDistanceKm: (3.2 * binList.length).toFixed(1),
@@ -396,7 +455,7 @@ function renderRouteSolution(route, binList) {
         step.innerHTML = `
             <div class="step-num">${index + 1}</div>
             <div class="step-info">
-                <div class="step-loc">${binObj.location} (Bin #${binId})</div>
+                <div class="step-loc">${escapeHtml(binObj.location)} (Bin #${escapeHtml(binId)})</div>
                 <div style="font-size: 0.72rem; color: var(--text-muted);">Fill Level: ${binObj.fillLevel}% | Urgency: HIGH</div>
             </div>
         `;
@@ -404,4 +463,200 @@ function renderRouteSolution(route, binList) {
     });
 
     alert(`Transit Route calculated for Driver #${document.getElementById('routeDriverSelect').value}! Total distance: ${route.totalDistanceKm} km across ${binList.length} waypoints.`);
+}
+
+// Drivers Directory Handlers & State Persistence
+const SEEDED_DRIVERS = [
+    { id: 2, username: "driver1", fullName: "John EcoDriver", email: "driver1@ecoclean.org", role: "DRIVER" },
+    { id: 3, username: "driver2", fullName: "Sarah CleanRoute", email: "driver2@ecoclean.org", role: "DRIVER" }
+];
+
+function getStoredDrivers() {
+    try {
+        const saved = localStorage.getItem('ecoclean_custom_drivers');
+        return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function saveCustomDriver(driver) {
+    const custom = getStoredDrivers();
+    const existingIdx = custom.findIndex(d => d.username === driver.username || (d.id && d.id === driver.id));
+    if (existingIdx >= 0) {
+        custom[existingIdx] = driver;
+    } else {
+        custom.push(driver);
+    }
+    localStorage.setItem('ecoclean_custom_drivers', JSON.stringify(custom));
+}
+
+function removeCustomDriver(driverId, username) {
+    let custom = getStoredDrivers();
+    custom = custom.filter(d => d.id !== driverId && d.username !== username);
+    localStorage.setItem('ecoclean_custom_drivers', JSON.stringify(custom));
+    loadDriversData();
+}
+
+function toggleAddDriverForm() {
+    const box = document.getElementById('quickAddDriverBox');
+    if (!box) return;
+    box.classList.toggle('hidden');
+    if (!box.classList.contains('hidden')) {
+        const input = document.getElementById('quickDriverUsername');
+        if (input) input.focus();
+    }
+}
+
+async function submitQuickAddDriver() {
+    const username = (document.getElementById('quickDriverUsername')?.value || '').trim();
+    const fullName = (document.getElementById('quickDriverFullName')?.value || '').trim() || username;
+    const email = (document.getElementById('quickDriverEmail')?.value || '').trim() || `${username}@ecoclean.org`;
+    const password = document.getElementById('quickDriverPassword')?.value || 'driver123';
+
+    if (!username) {
+        alert('Please enter a username for the driver.');
+        document.getElementById('quickDriverUsername')?.focus();
+        return;
+    }
+
+    let newDriver = {
+        id: Math.floor(Math.random() * 800) + 10,
+        username: username,
+        fullName: fullName,
+        email: email,
+        role: 'DRIVER'
+    };
+
+    try {
+        const res = await fetch(`${GATEWAY_URL}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: username,
+                password: password,
+                email: email,
+                role: 'DRIVER',
+                fullName: fullName
+            })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            newDriver.id = data.id || newDriver.id;
+            newDriver.email = data.email || newDriver.email;
+            newDriver.fullName = data.fullName || newDriver.fullName;
+        }
+    } catch (e) {
+        console.warn("Gateway unreachable, saving driver locally:", e);
+    }
+
+    // Always persist to local custom drivers so it displays everywhere
+    saveCustomDriver(newDriver);
+    await loadDriversData();
+
+    // Reset and hide form
+    document.getElementById('quickDriverUsername').value = '';
+    document.getElementById('quickDriverFullName').value = '';
+    document.getElementById('quickDriverEmail').value = '';
+    document.getElementById('quickAddDriverBox').classList.add('hidden');
+
+    alert(`✅ Driver "${fullName}" (@${username}) registered successfully and is now active in the Municipal Fleet!`);
+}
+
+async function loadDriversData() {
+    const container = document.getElementById('driversContainer');
+    if (!container) return;
+
+    let combinedDrivers = [];
+    const customDrivers = getStoredDrivers();
+
+    try {
+        const response = await fetch(`${GATEWAY_URL}/auth/drivers`, {
+            headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
+        });
+        if (response.ok) {
+            const liveDrivers = await response.json();
+            combinedDrivers = Array.isArray(liveDrivers) ? [...liveDrivers] : [];
+            // Merge custom drivers if not already present
+            customDrivers.forEach(cd => {
+                if (!combinedDrivers.some(ld => ld.username === cd.username)) {
+                    combinedDrivers.push(cd);
+                }
+            });
+            renderDrivers(combinedDrivers);
+            return combinedDrivers;
+        }
+    } catch (e) {
+        console.warn("Could not fetch live drivers from Gateway, using fallback:", e);
+    }
+
+    // Fallback mode
+    combinedDrivers = [...SEEDED_DRIVERS];
+    customDrivers.forEach(cd => {
+        if (!combinedDrivers.some(d => d.username === cd.username)) {
+            combinedDrivers.push(cd);
+        }
+    });
+    renderDrivers(combinedDrivers);
+    return combinedDrivers;
+}
+
+function renderDrivers(drivers) {
+    const container = document.getElementById('driversContainer');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (!drivers || drivers.length === 0) {
+        container.innerHTML = `<p style="font-size:0.8rem; color:var(--text-muted); text-align:center; padding:12px;">No municipal drivers registered yet.</p>`;
+    } else {
+        drivers.forEach(driver => {
+            const isCustom = getStoredDrivers().some(cd => cd.username === driver.username);
+            const item = document.createElement('div');
+            item.className = 'driver-item';
+            item.innerHTML = `
+                <div class="driver-avatar"><i class="fa-solid fa-truck"></i></div>
+                <div class="driver-info">
+                    <span class="driver-name">${escapeHtml(driver.fullName || driver.username)}</span>
+                    <span class="driver-meta">ID: #${escapeHtml(driver.id || '?')} | @${escapeHtml(driver.username)} | ${escapeHtml(driver.email || (driver.username + '@ecoclean.org'))}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span class="driver-badge">${escapeHtml(driver.role || 'DRIVER')}</span>
+                    ${isCustom ? `<button class="btn-icon" style="color:var(--text-muted); cursor:pointer;" onclick="removeCustomDriver(${Number(driver.id) || 0}, '${escapeHtml(driver.username)}')" title="Remove Driver"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    // Dynamic dropdown updates across the dashboard
+    updateDriverDropdowns(drivers);
+}
+
+function updateDriverDropdowns(drivers) {
+    if (!drivers || drivers.length === 0) return;
+
+    // 1. Dispatch Select in Driver Pickup Dispatch Board
+    const dispatchSelect = document.getElementById('dispatchDriverSelect');
+    if (dispatchSelect) {
+        const prevVal = dispatchSelect.value;
+        dispatchSelect.innerHTML = drivers.map(d =>
+            `<option value="${d.id}">${d.fullName || d.username} (Driver #${d.id})</option>`
+        ).join('');
+        if (prevVal && drivers.some(d => String(d.id) === String(prevVal))) {
+            dispatchSelect.value = prevVal;
+        }
+    }
+
+    // 2. Route Select in Route Optimization Solver
+    const routeSelect = document.getElementById('routeDriverSelect');
+    if (routeSelect) {
+        const prevVal = routeSelect.value;
+        routeSelect.innerHTML = drivers.map(d =>
+            `<option value="${d.id}">Driver #${d.id} (${d.fullName || d.username})</option>`
+        ).join('');
+        if (prevVal && drivers.some(d => String(d.id) === String(prevVal))) {
+            routeSelect.value = prevVal;
+        }
+    }
 }

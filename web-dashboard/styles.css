@@ -338,7 +338,7 @@ body {
     color: var(--text-secondary);
 }
 
-input[type="text"], input[type="password"], select {
+input[type="text"], input[type="password"], input[type="email"], select {
     background: rgba(0, 0, 0, 0.25);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
@@ -349,7 +349,7 @@ input[type="text"], input[type="password"], select {
     transition: border-color 0.2s ease;
 }
 
-input[type="text"]:focus, input[type="password"]:focus, select:focus {
+input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focus, select:focus {
     border-color: var(--accent-emerald);
 }
 
@@ -656,4 +656,100 @@ input[type="range"] {
 
 .step-loc {
     font-weight: 600;
+}
+
+/* Drivers Directory Styles */
+.drivers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.driver-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    transition: var(--transition);
+}
+
+.driver-item:hover {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.3);
+    transform: translateX(4px);
+}
+
+.driver-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--gradient-cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.driver-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.driver-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.driver-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.driver-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: rgba(16, 185, 129, 0.15);
+    color: var(--accent-emerald);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.quick-add-driver-box {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--accent-indigo);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    margin-bottom: 14px;
+    animation: fadeIn 0.25s ease-in-out;
+}
+
+.quick-form-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #a5b4fc;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.quick-form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
 }

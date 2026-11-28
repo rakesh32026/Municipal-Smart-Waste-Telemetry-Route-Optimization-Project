@@ -114,8 +114,12 @@
                                 <input type="text" id="regUsername" required placeholder="driver_name">
                             </div>
                             <div class="form-group">
+                                <label>Email Address</label>
+                                <input type="email" id="regEmail" placeholder="driver@ecoclean.org">
+                            </div>
+                            <div class="form-group">
                                 <label>Password</label>
-                                <input type="password" id="regPassword" required>
+                                <input type="password" id="regPassword" required placeholder="Minimum 6 characters">
                             </div>
                             <div class="form-group">
                                 <label>Role</label>
@@ -141,6 +145,63 @@
                             </div>
                             <div class="token-code" id="tokenString">Bearer ...</div>
                             <div class="token-details" id="tokenDetails">Role: ADMIN | Valid: True</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Municipal Drivers Directory Card -->
+                <div class="card drivers-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-id-card"></i> Municipal Drivers Directory</h2>
+                        <div class="header-actions">
+                            <button class="btn btn-sm btn-primary" onclick="toggleAddDriverForm()"><i class="fa-solid fa-plus"></i> Add Driver</button>
+                            <a href="http://localhost:8080/auth/drivers" target="_blank" class="badge badge-info" style="text-decoration:none;"><i class="fa-solid fa-arrow-up-right-from-square"></i> /auth/drivers</a>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p class="section-desc">Active municipal fleet drivers registered in Eureka Auth Service.</p>
+
+                        <!-- Quick Add Driver Form -->
+                        <div id="quickAddDriverBox" class="quick-add-driver-box hidden">
+                            <div class="quick-form-title">
+                                <span><i class="fa-solid fa-user-plus"></i> Register New Municipal Driver</span>
+                            </div>
+                            <div class="form-group">
+                                <label>Driver Username</label>
+                                <input type="text" id="quickDriverUsername" placeholder="e.g. driver3">
+                            </div>
+                            <div class="form-group">
+                                <label>Full Name</label>
+                                <input type="text" id="quickDriverFullName" placeholder="e.g. Mike Henderson">
+                            </div>
+                            <div class="form-group">
+                                <label>Email Address</label>
+                                <input type="email" id="quickDriverEmail" placeholder="e.g. driver3@ecoclean.org">
+                            </div>
+                            <div class="form-group">
+                                <label>Password</label>
+                                <input type="password" id="quickDriverPassword" value="driver123" placeholder="driver123">
+                            </div>
+                            <div class="quick-form-actions">
+                                <button type="button" class="btn btn-sm btn-success flex-1" onclick="submitQuickAddDriver()">
+                                    <i class="fa-solid fa-check"></i> Add Driver to Fleet
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="toggleAddDriverForm()">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="driversContainer" class="drivers-list">
+                            <!-- Injected dynamically via app.js -->
+                        </div>
+                        <div style="display:flex; gap:8px; margin-top:12px;">
+                            <button class="btn btn-sm btn-outline flex-1" onclick="loadDriversData()">
+                                <i class="fa-solid fa-rotate"></i> Refresh List
+                            </button>
+                            <button class="btn btn-sm btn-primary flex-1" onclick="toggleAddDriverForm()">
+                                <i class="fa-solid fa-user-plus"></i> + Add Driver
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -237,8 +298,8 @@
                                 <div class="form-group flex-1">
                                     <label>Assign Field Driver</label>
                                     <select id="dispatchDriverSelect">
-                                        <option value="1">John EcoDriver (Driver #1)</option>
-                                        <option value="2">Sarah CleanRoute (Driver #2)</option>
+                                        <option value="2">John EcoDriver (Driver #2)</option>
+                                        <option value="3">Sarah CleanRoute (Driver #3)</option>
                                     </select>
                                 </div>
                             </div>
@@ -279,8 +340,8 @@
                                 <div class="form-group flex-1">
                                     <label>Target Driver</label>
                                     <select id="routeDriverSelect">
-                                        <option value="1">Driver #1 (John EcoDriver)</option>
-                                        <option value="2">Driver #2 (Sarah CleanRoute)</option>
+                                        <option value="2">Driver #2 (John EcoDriver)</option>
+                                        <option value="3">Driver #3 (Sarah CleanRoute)</option>
                                     </select>
                                 </div>
                                 <button class="btn btn-purple" onclick="generateOptimizedRoute()">
