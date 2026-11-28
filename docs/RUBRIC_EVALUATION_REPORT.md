@@ -14,8 +14,8 @@
 | **1** | **Complete Project Implementation & Functionality** | 6 modular Spring Boot 3.4.3 microservices, Eureka registry (`:8761`), Spring Cloud API Gateway (`:8080`), 4 PostgreSQL DBs (`ecoclean_auth`, `ecoclean_bin`, `ecoclean_collection`, `ecoclean_route`), and multi-page role-aware dashboard. | **IMPLEMENTED** |
 | **2** | **New Feature Development & Integration** | Nearest-Neighbor Haversine TSP solver ([RouteService.java](file:///c:/EcoClean-Smart-Waste/route-optimization-service/src/main/java/com/ecoclean/route/service/RouteService.java)), multi-bin assignment by fill `%` -> Collection-to-Route allocated driver review -> `ACTIVE` route triggering -> driver stop-by-stop collect/auto-empty flow. | **IMPLEMENTED** |
 | **3** | **Code Quality, Testing & Validation** | Layered DTO/Service/Repository architecture, `@Transactional` boundaries, `@RestControllerAdvice` JSON error handling, Bean Validation, **94 automated tests passing (0 failures)** across all 6 modules, plus JS syntax checks. | **VERIFIED** |
-| **4** | **Cloud Deployment & Infrastructure** | Multi-stage `Dockerfile`s for all 6 services + Nginx reverse-proxy dashboard (`web-dashboard/Dockerfile`), `docker-compose.yml`, PostgreSQL init SQL, and AWS Terraform IaC (`infra/terraform/`). | **READY / DEPLOYABLE** |
-| **5** | **Technical Demonstration, GitHub & Individual Viva** | GitHub synced with multi-page role-aware frontend, backend RBAC, Docker/Terraform configs, and documented individual Route Optimization contribution. | **READY** |
+| **4** | **Cloud Deployment & Infrastructure** | Multi-stage `Dockerfile`s for all 6 services + Nginx reverse-proxy dashboard (`web-dashboard/Dockerfile`), `docker-compose.yml`, PostgreSQL init SQL, and AWS Terraform IaC (`infra/terraform/`) deployed on AWS (`ap-south-1`). | **DEPLOYED** |
+| **5** | **Technical Demonstration, GitHub & Individual Viva** | GitHub synced with multi-page role-aware frontend, backend RBAC, Docker/Terraform configs, live AWS URL (`http://65.0.119.50`), and documented individual Route Optimization contribution. | **VERIFIED** |
 
 ---
 
@@ -51,10 +51,8 @@ Executed across all 6 Maven modules using JUnit 5, AssertJ, Spring Boot Test, Mo
 - **Containerization:** `docker-compose.yml` + 7 `Dockerfile`s + `infra/postgres/init-databases.sql` + `web-dashboard/nginx.conf`.
 - **Terraform IaC (`infra/terraform/`):**
   - `versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `user_data.sh.tftpl`
-  - Provisions AWS VPC Security Group (ports `80`, `8080`, `8761`, `22`) and `t3.medium` Ubuntu 22.04 EC2 instance in `ap-south-1` running the full Docker Compose stack.
-  - Deploy commands:
-    ```powershell
-    terraform -chdir=infra/terraform init
-    terraform -chdir=infra/terraform apply
-    ```
-  - Outputs: `dashboard_url`, `api_gateway_url`, `eureka_url`, `public_ip`, `instance_id`.
+  - Provisions AWS VPC Security Group (`sg-0413a8639627fbce6` opening ports `80`, `8080`, `8761`, `22`) and `m7i-flex.large` Ubuntu 22.04 EC2 instance (`i-084bdd94a94888e2a`) in `ap-south-1` running the full Docker Compose stack.
+  - **Live Deployment URLs:**
+    - **Web Dashboard:** `http://65.0.119.50`
+    - **API Gateway:** `http://65.0.119.50:8080`
+    - **Eureka Registry:** `http://65.0.119.50:8761`
