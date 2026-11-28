@@ -31,7 +31,7 @@ public class RouteController {
     }
 
     @PostMapping("/generate")
-    public ResponseEntity<Route> generateRoute(@RequestBody RouteRequest request) {
+    public ResponseEntity<Route> generateRoute(@jakarta.validation.Valid @RequestBody RouteRequest request) {
         return ResponseEntity.ok(routeService.generateRoute(request));
     }
 
