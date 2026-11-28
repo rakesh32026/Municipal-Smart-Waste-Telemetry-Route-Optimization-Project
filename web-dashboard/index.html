@@ -3,375 +3,251 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EcoClean - Smart Waste Telemetry & Route Optimization</title>
+    <title>EcoClean | Portal & Auth Server (:8081)</title>
     <link rel="stylesheet" href="styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body>
-    <div class="app-container">
-        <!-- Top Header Navbar -->
-        <header class="navbar">
-            <div class="brand">
-                <div class="brand-icon"><i class="fa-solid fa-recycle"></i></div>
-                <div class="brand-text">
-                    <h1>EcoClean <span>Municipal Solutions</span></h1>
-                    <p>IoT Bin Telemetry & Intelligent Route Optimization System</p>
-                </div>
-            </div>
-            
-            <div class="header-right">
-                <div class="topology-badge">
-                    <span class="pulse-dot"></span>
-                    <span>Eureka Gateway Routing (Port 8080)</span>
-                </div>
-                <div class="auth-status-chip" id="authStatusChip">
-                    <i class="fa-solid fa-user-shield"></i>
-                    <span id="userStatusText">Not Authenticated</span>
-                </div>
-            </div>
-        </header>
+<body data-page="home">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-        <!-- Eureka Microservice Topology Bar -->
-        <section class="topology-bar">
-            <div class="topology-title"><i class="fa-solid fa-network-wired"></i> Eureka Microservice Mesh:</div>
-            <div class="service-cards">
-                <div class="service-card active" id="svc-eureka">
-                    <div class="svc-name">Eureka Registry</div>
-                    <div class="svc-port">:8761</div>
-                    <div class="svc-status">UP</div>
+    <div class="shell-layout">
+        <aside id="appSidebar" class="sidebar"></aside>
+
+        <main class="main-content">
+            <header id="appTopbar" class="topbar"></header>
+
+            <div id="modeBanner" class="mode-banner hidden">
+                <div class="mode-banner-text">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="modeBannerMessage"></span>
                 </div>
-                <div class="service-card active" id="svc-gateway">
-                    <div class="svc-name">API Gateway</div>
-                    <div class="svc-port">:8080</div>
-                    <div class="svc-status">UP</div>
-                </div>
-                <div class="service-card active" id="svc-auth">
-                    <div class="svc-name">Auth Service</div>
-                    <div class="svc-port">:8081</div>
-                    <div class="svc-status">JWT SECURE</div>
-                </div>
-                <div class="service-card active" id="svc-bin">
-                    <div class="svc-name">Bin Monitoring</div>
-                    <div class="svc-port">:8082</div>
-                    <div class="svc-status">TELEMETRY ON</div>
-                </div>
-                <div class="service-card active" id="svc-collection">
-                    <div class="svc-name">Collection Service</div>
-                    <div class="svc-port">:8083</div>
-                    <div class="svc-status">DISPATCH ACTIVE</div>
-                </div>
-                <div class="service-card active" id="svc-route">
-                    <div class="svc-name">Route Optimization</div>
-                    <div class="svc-port">:8084</div>
-                    <div class="svc-status">SOLVER READY</div>
+                <div class="mode-banner-actions">
+                    <button type="button" id="quickBannerLoginBtn" class="btn btn-sm btn-primary hidden" onclick="quickSignInAs('admin', 'admin123')">
+                        <i class="fa-solid fa-bolt"></i> Quick Admin Sign In
+                    </button>
+                    <label class="demo-toggle">
+                        <input type="checkbox" id="demoFallbackToggle" onchange="toggleDemoFallbackMode(this.checked)">
+                        <span>Demo Fallback when Offline</span>
+                    </label>
                 </div>
             </div>
-        </section>
 
-        <!-- Main Workspace Grid -->
-        <main class="main-grid">
-            <!-- Left Panel: Auth Console & IoT Telemetry Ingestion -->
-            <div class="grid-column column-left">
-                
-                <!-- JWT Authentication Panel -->
-                <div class="card auth-card">
+            <!-- Live Platform Overview KPIs -->
+            <section class="overview-kpi-grid">
+                <a href="bins.html" class="kpi-card">
+                    <div class="kpi-label"><i class="fa-solid fa-dumpster"></i> Bin Monitoring (:8082)</div>
+                    <div class="kpi-value" id="ovTotalBins">--</div>
+                    <div class="kpi-sub"><span id="ovOverflowBins">0</span> Overflowing (&ge;80%)</div>
+                </a>
+                <a href="collections.html" class="kpi-card">
+                    <div class="kpi-label"><i class="fa-solid fa-truck-pickup"></i> Collection Server (:8083)</div>
+                    <div class="kpi-value" id="ovTotalCollections">--</div>
+                    <div class="kpi-sub"><span id="ovPendingCollections">0</span> Pending / In Progress</div>
+                </a>
+                <a href="routes.html" class="kpi-card">
+                    <div class="kpi-label"><i class="fa-solid fa-route"></i> Route Optimization (:8084)</div>
+                    <div class="kpi-value" id="ovTotalRoutes">--</div>
+                    <div class="kpi-sub">Haversine TSP Solver</div>
+                </a>
+                <a href="gateway.html" class="kpi-card">
+                    <div class="kpi-label"><i class="fa-solid fa-users"></i> Drivers &amp; Session</div>
+                    <div class="kpi-value" id="ovTotalDrivers">--</div>
+                    <div class="kpi-sub" id="ovAuthMode">Not Authenticated</div>
+                </a>
+            </section>
+
+            <div class="two-col-grid">
+                <!-- Auth Server Console -->
+                <div class="card">
                     <div class="card-header">
-                        <h2><i class="fa-solid fa-key"></i> JWT Municipal Auth Console</h2>
-                        <span class="badge badge-info">OAuth2 / JWT</span>
+                        <h3><i class="fa-solid fa-key"></i> Auth Server &mdash; JWT Authentication</h3>
+                        <span class="badge badge-info" id="target-badge-auth">:8080/auth</span>
                     </div>
                     <div class="card-body">
                         <div class="auth-tabs">
-                            <button class="tab-btn active" onclick="switchAuthTab('login')">Operator Login</button>
-                            <button class="tab-btn" onclick="switchAuthTab('register')">New User Register</button>
+                            <button type="button" class="tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
+                            <button type="button" class="tab-btn" onclick="switchAuthTab('register')">Register Account</button>
                         </div>
 
-                        <!-- Login Form -->
-                        <form id="loginForm" class="auth-form" onsubmit="handleLogin(event)">
+                        <form id="loginForm" onsubmit="handleLogin(event)">
                             <div class="form-group">
                                 <label>Username</label>
-                                <input type="text" id="loginUsername" value="admin" required placeholder="e.g. admin or driver1">
+                                <input type="text" id="loginUsername" value="admin" required placeholder="admin, driver1, or driver2">
                             </div>
                             <div class="form-group">
                                 <label>Password</label>
                                 <input type="password" id="loginPassword" value="admin123" required>
                             </div>
                             <div class="quick-credentials">
-                                <small>Quick Seeding Creds: </small>
-                                <button type="button" class="btn-chip" onclick="fillCreds('admin', 'admin123')">Admin</button>
-                                <button type="button" class="btn-chip" onclick="fillCreds('driver1', 'driver123')">Driver 1</button>
-                                <button type="button" class="btn-chip" onclick="fillCreds('driver2', 'driver123')">Driver 2</button>
+                                <small>Seeded Roles:</small>
+                                <button type="button" class="btn-chip" onclick="fillCreds('admin', 'admin123')">ADMIN (admin)</button>
+                                <button type="button" class="btn-chip" onclick="fillCreds('driver1', 'driver123')">DRIVER 1 (driver1)</button>
+                                <button type="button" class="btn-chip" onclick="fillCreds('driver2', 'driver123')">DRIVER 2 (driver2)</button>
                             </div>
                             <button type="submit" class="btn btn-primary full-width">
-                                <i class="fa-solid fa-right-to-bracket"></i> Generate JWT Token
+                                <i class="fa-solid fa-right-to-bracket"></i> Sign In &amp; Issue JWT
                             </button>
                         </form>
 
-                        <!-- Register Form -->
-                        <form id="registerForm" class="auth-form hidden" onsubmit="handleRegister(event)">
+                        <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
                             <div class="form-group">
                                 <label>Username</label>
-                                <input type="text" id="regUsername" required placeholder="driver_name">
+                                <input type="text" id="regUsername" required minlength="3" placeholder="driver3">
                             </div>
                             <div class="form-group">
                                 <label>Email Address</label>
-                                <input type="email" id="regEmail" placeholder="driver@ecoclean.org">
+                                <input type="email" id="regEmail" placeholder="driver3@ecoclean.org">
                             </div>
                             <div class="form-group">
                                 <label>Password</label>
-                                <input type="password" id="regPassword" required placeholder="Minimum 6 characters">
+                                <input type="password" id="regPassword" required minlength="6" placeholder="Minimum 6 characters">
                             </div>
                             <div class="form-group">
                                 <label>Role</label>
                                 <select id="regRole">
-                                    <option value="DRIVER">DRIVER (Field Collector)</option>
-                                    <option value="ADMIN">ADMIN (Municipal Controller)</option>
+                                    <option value="DRIVER">DRIVER (Public registration allowed)</option>
+                                    <option value="ADMIN">ADMIN (Requires active ADMIN JWT)</option>
                                 </select>
                             </div>
                             <div class="form-group">
                                 <label>Full Name</label>
-                                <input type="text" id="regFullName" placeholder="John Doe">
+                                <input type="text" id="regFullName" placeholder="Alex Rivera">
                             </div>
                             <button type="submit" class="btn btn-success full-width">
-                                <i class="fa-solid fa-user-plus"></i> Register User & Obtain Token
+                                <i class="fa-solid fa-user-plus"></i> Register User
                             </button>
                         </form>
 
-                        <!-- Active Token Output Box -->
                         <div class="token-box hidden" id="tokenBox">
                             <div class="token-header">
-                                <span><i class="fa-solid fa-shield-halved"></i> Active Bearer Token</span>
-                                <div style="display:flex; gap:6px; align-items:center;">
-                                    <button onclick="copyToken()" class="btn-icon" title="Copy Token"><i class="fa-regular fa-copy"></i></button>
-                                    <button onclick="logout()" class="btn-icon" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+                                <span><i class="fa-solid fa-shield-halved"></i> Active JWT Bearer Token</span>
+                                <div class="token-actions">
+                                    <button type="button" onclick="validateActiveToken()" class="btn-icon" title="Validate via GET /auth/validate">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                    </button>
+                                    <button type="button" onclick="copyToken()" class="btn-icon" title="Copy Bearer Token">
+                                        <i class="fa-regular fa-copy"></i>
+                                    </button>
+                                    <button type="button" onclick="logoutAndRefresh()" class="btn-icon" title="Sign Out">
+                                        <i class="fa-solid fa-right-from-bracket"></i>
+                                    </button>
                                 </div>
                             </div>
                             <div class="token-code" id="tokenString">Bearer ...</div>
-                            <div class="token-details" id="tokenDetails">Role: ADMIN | Valid: True</div>
+                            <div class="token-details" id="tokenDetails">Role: --</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Municipal Drivers Directory Card -->
-                <div class="card drivers-card">
+                <!-- Municipal Drivers Directory -->
+                <div class="card">
                     <div class="card-header">
-                        <h2><i class="fa-solid fa-id-card"></i> Municipal Drivers Directory</h2>
+                        <h3><i class="fa-solid fa-id-card"></i> Municipal Drivers Directory</h3>
                         <div class="header-actions">
-                            <button class="btn btn-sm btn-primary" onclick="toggleAddDriverForm()"><i class="fa-solid fa-plus"></i> Add Driver</button>
-                            <a href="http://localhost:8080/auth/drivers" target="_blank" class="badge badge-info" style="text-decoration:none;"><i class="fa-solid fa-arrow-up-right-from-square"></i> /auth/drivers</a>
+                            <button type="button" class="btn btn-sm btn-primary" id="btnToggleAddDriver" onclick="toggleAddDriverForm()">
+                                <i class="fa-solid fa-plus"></i> Add Driver
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="loadDriversDirectory()">
+                                <i class="fa-solid fa-rotate"></i>
+                            </button>
                         </div>
                     </div>
                     <div class="card-body">
-                        <p class="section-desc">Active municipal fleet drivers registered in Eureka Auth Service.</p>
+                        <p class="section-desc">Fetched live via <code>GET /auth/drivers</code> (accessible to authenticated <code>ADMIN</code> &amp; <code>DRIVER</code>).</p>
 
-                        <!-- Quick Add Driver Form -->
-                        <div id="quickAddDriverBox" class="quick-add-driver-box hidden">
+                        <div id="quickAddDriverBox" class="quick-add-box hidden">
                             <div class="quick-form-title">
-                                <span><i class="fa-solid fa-user-plus"></i> Register New Municipal Driver</span>
+                                <i class="fa-solid fa-user-plus"></i> Register New Municipal Driver (<code>POST /auth/register</code>)
                             </div>
-                            <div class="form-group">
-                                <label>Driver Username</label>
-                                <input type="text" id="quickDriverUsername" placeholder="e.g. driver3">
-                            </div>
-                            <div class="form-group">
-                                <label>Full Name</label>
-                                <input type="text" id="quickDriverFullName" placeholder="e.g. Mike Henderson">
-                            </div>
-                            <div class="form-group">
-                                <label>Email Address</label>
-                                <input type="email" id="quickDriverEmail" placeholder="e.g. driver3@ecoclean.org">
-                            </div>
-                            <div class="form-group">
-                                <label>Password</label>
-                                <input type="password" id="quickDriverPassword" value="driver123" placeholder="driver123">
-                            </div>
-                            <div class="quick-form-actions">
-                                <button type="button" class="btn btn-sm btn-success flex-1" onclick="submitQuickAddDriver()">
-                                    <i class="fa-solid fa-check"></i> Add Driver to Fleet
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline" onclick="toggleAddDriverForm()">
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-
-                        <div id="driversContainer" class="drivers-list">
-                            <!-- Injected dynamically via app.js -->
-                        </div>
-                        <div style="display:flex; gap:8px; margin-top:12px;">
-                            <button class="btn btn-sm btn-outline flex-1" onclick="loadDriversData()">
-                                <i class="fa-solid fa-rotate"></i> Refresh List
-                            </button>
-                            <button class="btn btn-sm btn-primary flex-1" onclick="toggleAddDriverForm()">
-                                <i class="fa-solid fa-user-plus"></i> + Add Driver
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- IoT Telemetry Simulator Card -->
-                <div class="card telemetry-card">
-                    <div class="card-header">
-                        <h2><i class="fa-solid fa-satellite-dish"></i> IoT Telemetry Ingestion</h2>
-                        <span class="badge badge-warning">High Frequency</span>
-                    </div>
-                    <div class="card-body">
-                        <p class="section-desc">Simulate real-time IoT bin sensor updates to trigger automated capacity threshold alerts (> 80%).</p>
-                        
-                        <div class="form-group">
-                            <label>Target Bin ID</label>
-                            <select id="telemetryBinSelect" onchange="syncTelemetryBinValue()">
-                                <option value="1">Bin #1 - Central Park Plaza (35%)</option>
-                                <option value="2">Bin #2 - Downtown Metro Terminal (85.5%)</option>
-                                <option value="3">Bin #3 - Tech District (62%)</option>
-                                <option value="4">Bin #4 - Harbor Bay Promenade (91%)</option>
-                                <option value="5">Bin #5 - University Campus (15%)</option>
-                            </select>
-                        </div>
-
-                        <div class="slider-group">
-                            <div class="slider-label">
-                                <span>Simulated Fill Level</span>
-                                <span id="fillLevelValue" class="fill-val">85.0%</span>
-                            </div>
-                            <input type="range" id="fillLevelSlider" min="0" max="100" value="85" oninput="updateFillSliderValue(this.value)">
-                            <div class="slider-ticks">
-                                <span>0% (Empty)</span>
-                                <span class="amber-tick">60% (Alert)</span>
-                                <span class="red-tick">80% (Threshold)</span>
-                                <span>100% (Full)</span>
-                            </div>
-                        </div>
-
-                        <button class="btn btn-warning full-width" onclick="transmitTelemetry()">
-                            <i class="fa-solid fa-tower-broadcast"></i> Transmit Telemetry Packet (POST /bins/{id}/telemetry)
-                        </button>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Middle Panel: Real-Time Bins Telemetry Monitoring -->
-            <div class="grid-column column-middle">
-                
-                <div class="card bins-card">
-                    <div class="card-header">
-                        <h2><i class="fa-solid fa-dumpster"></i> Smart Waste Bins Telemetry Monitor</h2>
-                        <div class="header-actions">
-                            <button class="btn btn-sm btn-outline" onclick="loadBinsData()"><i class="fa-solid fa-rotate"></i> Refresh</button>
-                            <button class="btn btn-sm btn-danger" onclick="filterOverflowingBins()"><i class="fa-solid fa-triangle-exclamation"></i> Overflowing (>80%)</button>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <div class="bin-stats-bar">
-                            <div class="stat-pill"><span class="stat-num" id="statTotalBins">5</span> Total Bins</div>
-                            <div class="stat-pill normal"><span class="stat-num" id="statNormalBins">2</span> Normal</div>
-                            <div class="stat-pill alert"><span class="stat-num" id="statAlertBins">1</span> Alert (>60%)</div>
-                            <div class="stat-pill full"><span class="stat-num" id="statFullBins">2</span> Full (>80%)</div>
-                        </div>
-
-                        <!-- Live Bins List -->
-                        <div class="bins-grid" id="binsContainer">
-                            <!-- Injected dynamically via app.js -->
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Right Panel: Collection Dispatch Board & Route Optimization Visualizer -->
-            <div class="grid-column column-right">
-                
-                <!-- Collection Scheduling Card -->
-                <div class="card dispatch-card">
-                    <div class="card-header">
-                        <h2><i class="fa-solid fa-truck-pickup"></i> Driver Pickup Dispatch Board</h2>
-                        <span class="badge badge-success">Collection Service</span>
-                    </div>
-                    <div class="card-body">
-                        <div class="dispatch-form">
                             <div class="form-row">
                                 <div class="form-group flex-1">
-                                    <label>Select Bin for Collection</label>
-                                    <select id="dispatchBinSelect">
-                                        <option value="2">Bin #2 - Downtown Metro (85.5%)</option>
-                                        <option value="4">Bin #4 - Harbor Bay (91.0%)</option>
-                                    </select>
+                                    <label>Username</label>
+                                    <input type="text" id="quickDriverUsername" placeholder="driver3">
                                 </div>
                                 <div class="form-group flex-1">
-                                    <label>Assign Field Driver</label>
-                                    <select id="dispatchDriverSelect">
-                                        <option value="2">John EcoDriver (Driver #2)</option>
-                                        <option value="3">Sarah CleanRoute (Driver #3)</option>
-                                    </select>
+                                    <label>Full Name</label>
+                                    <input type="text" id="quickDriverFullName" placeholder="Mike Henderson">
                                 </div>
                             </div>
-                            <button class="btn btn-accent full-width" onclick="dispatchPickupTask()">
-                                <i class="fa-solid fa-paper-plane"></i> Dispatch Pickup Task (POST /collections/schedule)
-                            </button>
-                        </div>
-
-                        <!-- Active Collections Table -->
-                        <div class="table-responsive">
-                            <table class="data-table" id="collectionsTable">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Bin</th>
-                                        <th>Driver</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="collectionsTbody">
-                                    <!-- Injected dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Route Optimization Solver Card -->
-                <div class="card route-card">
-                    <div class="card-header">
-                        <h2><i class="fa-solid fa-route"></i> Transit Route Optimization Solver</h2>
-                        <span class="badge badge-purple">TSP Heuristic</span>
-                    </div>
-                    <div class="card-body">
-                        <div class="route-controls">
-                            <div class="form-row align-end">
+                            <div class="form-row">
                                 <div class="form-group flex-1">
-                                    <label>Target Driver</label>
-                                    <select id="routeDriverSelect">
-                                        <option value="2">Driver #2 (John EcoDriver)</option>
-                                        <option value="3">Driver #3 (Sarah CleanRoute)</option>
-                                    </select>
+                                    <label>Email</label>
+                                    <input type="email" id="quickDriverEmail" placeholder="driver3@ecoclean.org">
                                 </div>
-                                <button class="btn btn-purple" onclick="generateOptimizedRoute()">
-                                    <i class="fa-solid fa-compass"></i> Calculate Route
-                                </button>
+                                <div class="form-group flex-1">
+                                    <label>Password</label>
+                                    <input type="password" id="quickDriverPassword" value="driver123">
+                                </div>
+                            </div>
+                            <div class="quick-form-actions">
+                                <button type="button" class="btn btn-sm btn-success flex-1" onclick="submitQuickAddDriver()">Save Driver</button>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="toggleAddDriverForm()">Cancel</button>
                             </div>
                         </div>
 
-                        <!-- Optimized Route Display Box -->
-                        <div class="route-solution-box" id="routeSolutionBox">
-                            <div class="solution-summary">
-                                <div class="sum-item"><i class="fa-solid fa-road"></i> Total: <strong id="routeDist">6.4 km</strong></div>
-                                <div class="sum-item"><i class="fa-solid fa-clock"></i> Est Time: <strong id="routeTime">18 mins</strong></div>
-                                <div class="sum-item"><i class="fa-solid fa-flag"></i> Status: <span class="badge badge-success" id="routeStatusBadge">ACTIVE</span></div>
-                            </div>
-
-                            <div class="waypoints-timeline" id="waypointsTimeline">
-                                <!-- Injected dynamically -->
-                            </div>
-                        </div>
+                        <div id="driversContainer" class="drivers-list"></div>
                     </div>
                 </div>
+            </div>
 
+            <!-- Role-Based Access Control Matrix -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fa-solid fa-user-lock"></i> Role-Based Authorization Policy Matrix (Gateway + Microservices)</h3>
+                    <span class="badge badge-success">Enforced Live</span>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Server Page</th>
+                                    <th>ADMIN Capabilities</th>
+                                    <th>DRIVER Capabilities</th>
+                                    <th>Unauthenticated / Blocked</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><a href="index.html"><strong>Auth Server (:8081)</strong></a></td>
+                                    <td>Login, Register <code>DRIVER</code> or <code>ADMIN</code>, Validate JWT, View Drivers</td>
+                                    <td>Login, Register <code>DRIVER</code>, Validate JWT, View Drivers</td>
+                                    <td><code>403</code> if non-ADMIN registers <code>ADMIN</code>; <code>401</code> on <code>/auth/drivers</code></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="bins.html"><strong>Bin Monitoring (:8082)</strong></a></td>
+                                    <td>View All/Overflowing, <strong>Create Bin</strong>, Stream Telemetry, Empty Bin, <strong>Delete Bin</strong></td>
+                                    <td>View All/Overflowing, Stream Telemetry (&ge;80% alert), Empty Bin</td>
+                                    <td><code>403</code> for DRIVER on <code>POST /bins</code> &amp; <code>DELETE /bins/{id}</code></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="collections.html"><strong>Collection Server (:8083)</strong></a></td>
+                                    <td>View All Tasks, Filter by Driver, <strong>Schedule Dispatch</strong>, Update Status, <strong>Delete Task</strong></td>
+                                    <td>View <strong>My Assigned Tasks</strong> (<code>/driver/{id}</code>), Start &amp; Complete Pickup</td>
+                                    <td><code>403</code> for DRIVER on <code>POST /collections/schedule</code> &amp; <code>DELETE</code></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="routes.html"><strong>Route Optimization (:8084)</strong></a></td>
+                                    <td><strong>Solve Haversine TSP Route</strong>, View All Routes, Update Status, <strong>Delete Route</strong></td>
+                                    <td>View <strong>My Assigned Routes</strong> (<code>/driver/{id}</code>), Start &amp; Finish Route</td>
+                                    <td><code>403</code> for DRIVER on <code>POST /routes/generate</code> &amp; <code>DELETE</code></td>
+                                </tr>
+                                <tr>
+                                    <td><a href="gateway.html"><strong>Eureka &amp; Gateway (:8080)</strong></a></td>
+                                    <td>Full Gateway Diagnostics, Routing Switch, RBAC Live Tester, API Log</td>
+                                    <td>Gateway Diagnostics, Routing Switch, RBAC Live Tester, API Log</td>
+                                    <td><code>503</code> Fallback if downstream stops; <code>401</code> without JWT</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
 
+    <script src="shared.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoClean | Route Optimization Server (:8084)</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body data-page="routes">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <div class="shell-layout">
+        <aside id="appSidebar" class="sidebar"></aside>
+
+        <main class="main-content">
+            <header id="appTopbar" class="topbar"></header>
+
+            <div id="modeBanner" class="mode-banner hidden">
+                <div class="mode-banner-text">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="modeBannerMessage"></span>
+                </div>
+                <div class="mode-banner-actions">
+                    <button type="button" id="quickBannerLoginBtn" class="btn btn-sm btn-primary hidden" onclick="quickSignInAs('admin', 'admin123')">Quick Admin Sign In</button>
+                    <label class="demo-toggle">
+                        <input type="checkbox" id="demoFallbackToggle" onchange="toggleDemoFallbackMode(this.checked)">
+                        <span>Demo Fallback</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="routesAuthGate"></div>
+
+            <div id="routesWorkspace" class="hidden">
+                <div id="routesRoleBanner" class="role-banner"></div>
+
+                <!-- ADMIN: Review Allocated Drivers & Their Assigned Bins from Collection Server -->
+                <div class="card admin-only-el" id="allocatedDriversCard">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-users-gear"></i> Allocated Drivers &amp; Assigned Collection Bins</h3>
+                        <div class="header-actions">
+                            <span class="badge badge-info">Synced from Collection Server (:8083)</span>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="loadRoutesWorkspace()">
+                                <i class="fa-solid fa-rotate"></i> Sync Allocations
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p class="section-desc">
+                            Review each driver and the exact bins allocated to them by the Collection Server, then click <strong>Generate &amp; Trigger Active Route</strong> to dispatch the Haversine TSP route directly to that driver's dashboard.
+                        </p>
+                        <div id="allocatedDriversContainer"></div>
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <!-- Left: Solver (ADMIN) + Active Waypoint Navigation (ADMIN & DRIVER) -->
+                    <div>
+                        <div class="card admin-only-el" id="adminRouteSolverCard">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-compass"></i> Haversine TSP Route Solver</h3>
+                                <span class="badge badge-purple">ADMIN &bull; POST /routes/generate</span>
+                            </div>
+                            <div class="card-body">
+                                <p class="section-desc">
+                                    Uses the selected driver's allocated bins (or fallback scope if none allocated yet), computes Nearest-Neighbor Haversine stop sequence, and optionally triggers the route as <code>ACTIVE</code>.
+                                </p>
+                                <div class="form-row">
+                                    <div class="form-group flex-1">
+                                        <label>Target Driver</label>
+                                        <select id="routeDriverSelect" onchange="syncSolverBinsFromDriverAllocation()"></select>
+                                    </div>
+                                    <div class="form-group flex-1">
+                                        <label>Bin Source</label>
+                                        <select id="routeBinScope">
+                                            <option value="allocated">Driver's Assigned Collection Bins</option>
+                                            <option value="priority">Alert &amp; Full Bins (&ge;60%)</option>
+                                            <option value="overflow">Overflowing Bins Only (&ge;80%)</option>
+                                            <option value="all">All Bins</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row align-end">
+                                    <div class="form-group flex-1">
+                                        <label>Depot Start Lat</label>
+                                        <input type="number" id="routeStartLat" step="0.000001" value="40.785091">
+                                    </div>
+                                    <div class="form-group flex-1">
+                                        <label>Depot Start Lon</label>
+                                        <input type="number" id="routeStartLon" step="0.000001" value="-73.968285">
+                                    </div>
+                                    <div class="form-group">
+                                        <button type="button" class="btn btn-purple" onclick="generateAndTriggerRoute()">
+                                            <i class="fa-solid fa-bolt"></i> Solve &amp; Trigger Route
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 id="routeWaypointHeader"><i class="fa-solid fa-map-location-dot"></i> Travel Route &amp; Waypoint Stops</h3>
+                                <span class="badge badge-info" id="routeStatusBadge">READY</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="route-solution-box">
+                                    <div class="solution-summary">
+                                        <div><i class="fa-solid fa-id-badge"></i> Driver: <strong id="routeDriverLabel">--</strong></div>
+                                        <div><i class="fa-solid fa-road"></i> Distance: <strong id="routeDist">-- km</strong></div>
+                                        <div><i class="fa-solid fa-clock"></i> Est Time: <strong id="routeTime">-- mins</strong></div>
+                                    </div>
+                                    <div class="waypoints-timeline" id="waypointsTimeline">
+                                        <div class="api-log-empty">No active route selected yet.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Saved & Triggered Routes -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 id="routesListTitle"><i class="fa-solid fa-list-check"></i> Dispatched Routes</h3>
+                            <div class="header-actions">
+                                <select id="routeDriverFilter" class="filter-select admin-only-el" onchange="loadRoutesPageData()">
+                                    <option value="">All Drivers</option>
+                                </select>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="loadRoutesWorkspace()">
+                                    <i class="fa-solid fa-rotate"></i> Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="section-desc">
+                                Triggered <code>ACTIVE</code> routes appear immediately in the assigned driver's dashboard so they can travel stop-by-stop and collect each bin.
+                            </p>
+                            <div id="routesListContainer" class="routes-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="shared.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoClean | Bin Monitoring Server (:8082)</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body data-page="bins">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <div class="shell-layout">
+        <aside id="appSidebar" class="sidebar"></aside>
+
+        <main class="main-content">
+            <header id="appTopbar" class="topbar"></header>
+
+            <div id="modeBanner" class="mode-banner hidden">
+                <div class="mode-banner-text">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="modeBannerMessage"></span>
+                </div>
+                <div class="mode-banner-actions">
+                    <button type="button" id="quickBannerLoginBtn" class="btn btn-sm btn-primary hidden" onclick="quickSignInAs('admin', 'admin123')">Quick Admin Sign In</button>
+                    <label class="demo-toggle">
+                        <input type="checkbox" id="demoFallbackToggle" onchange="toggleDemoFallbackMode(this.checked)">
+                        <span>Demo Fallback</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="binsAuthGate"></div>
+
+            <div id="binsWorkspace" class="hidden">
+                <div id="binsRoleBanner" class="role-banner"></div>
+
+                <div class="sidebar-main-grid">
+                    <!-- Left: Telemetry Simulator (ADMIN & DRIVER) -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-satellite-dish"></i> IoT Telemetry Ingestion</h3>
+                            <span class="badge badge-warning" id="target-badge-bin">:8080/bins</span>
+                        </div>
+                        <div class="card-body">
+                            <p class="section-desc">
+                                Both <strong>ADMIN</strong> and <strong>DRIVER</strong> can transmit sensor packets via <code>POST /bins/{id}/telemetry</code>.
+                                Readings <strong>&ge;80%</strong> trigger an automated pickup task in Collection Server.
+                            </p>
+
+                            <div class="form-group">
+                                <label>Target Smart Bin</label>
+                                <select id="telemetryBinSelect" onchange="syncTelemetryBinValue()"></select>
+                            </div>
+
+                            <div class="slider-group">
+                                <div class="slider-label">
+                                    <span>Simulated Fill Level</span>
+                                    <span id="fillLevelValue" class="fill-val">85.0%</span>
+                                </div>
+                                <input type="range" id="fillLevelSlider" min="0" max="100" step="0.5" value="85" oninput="updateFillSliderValue(this.value)">
+                                <div class="slider-ticks">
+                                    <span>0%</span>
+                                    <span class="amber-tick">60% Alert</span>
+                                    <span class="red-tick">80% Full</span>
+                                    <span>100%</span>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group flex-1">
+                                    <label>Battery (%)</label>
+                                    <input type="number" id="telemetryBattery" min="0" max="100" step="1" value="94">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Sensor Notes</label>
+                                    <input type="text" id="telemetryNotes" value="IoT ultrasonic packet">
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn btn-warning full-width" onclick="transmitTelemetry()">
+                                <i class="fa-solid fa-tower-broadcast"></i> Transmit Telemetry Packet
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Bins Monitor & Admin CRUD -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-dumpster"></i> Live Smart Waste Bins</h3>
+                            <div class="header-actions">
+                                <button type="button" class="btn btn-sm btn-primary admin-only-el" onclick="toggleAddBinForm()">
+                                    <i class="fa-solid fa-plus"></i> Add Bin (ADMIN)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="loadBinsPageData(false)">
+                                    <i class="fa-solid fa-rotate"></i> All Bins
+                                </button>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="loadBinsPageData(true)">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Overflowing (&ge;80%)
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <form id="addBinForm" class="quick-add-box hidden admin-only-el" onsubmit="handleCreateBin(event)">
+                                <div class="quick-form-title">
+                                    <i class="fa-solid fa-dumpster"></i> Create Municipal Bin (<code>POST /bins</code> &mdash; ADMIN Only)
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group flex-1">
+                                        <label>Location Name</label>
+                                        <input type="text" id="newBinLocation" required placeholder="e.g. City Hall North Gate">
+                                    </div>
+                                    <div class="form-group" style="width: 110px;">
+                                        <label>Fill (%)</label>
+                                        <input type="number" id="newBinFill" min="0" max="100" step="0.5" value="25">
+                                    </div>
+                                    <div class="form-group" style="width: 110px;">
+                                        <label>Cap (L)</label>
+                                        <input type="number" id="newBinCapacity" min="1" value="240">
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group flex-1">
+                                        <label>Latitude</label>
+                                        <input type="number" id="newBinLat" step="0.000001" value="40.742000">
+                                    </div>
+                                    <div class="form-group flex-1">
+                                        <label>Longitude</label>
+                                        <input type="number" id="newBinLon" step="0.000001" value="-73.988000">
+                                    </div>
+                                </div>
+                                <div class="quick-form-actions">
+                                    <button type="submit" class="btn btn-sm btn-success">Save Bin</button>
+                                    <button type="button" class="btn btn-sm btn-outline" onclick="toggleAddBinForm()">Cancel</button>
+                                </div>
+                            </form>
+
+                            <div class="bin-stats-bar">
+                                <div class="stat-pill"><span class="stat-num" id="statTotalBins">0</span> Total</div>
+                                <div class="stat-pill normal"><span class="stat-num" id="statNormalBins">0</span> Normal (&lt;60%)</div>
+                                <div class="stat-pill alert"><span class="stat-num" id="statAlertBins">0</span> Alert (&ge;60%)</div>
+                                <div class="stat-pill full"><span class="stat-num" id="statFullBins">0</span> Full (&ge;80%)</div>
+                            </div>
+
+                            <div class="bins-grid" id="binsContainer"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="shared.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

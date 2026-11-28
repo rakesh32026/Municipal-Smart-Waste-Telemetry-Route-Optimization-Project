@@ -141,4 +141,38 @@ class ApiGatewayApplicationTests {
                 .jsonPath("$.message").value(msg ->
                         assertThat((String) msg).contains("Bin Monitoring Service is temporarily unavailable"));
     }
+
+    @Test
+    void testActuatorHealth_AllowsCorsOrigin() {
+        webTestClient.get()
+                .uri("http://localhost/actuator/health")
+                .header("Origin", "http://localhost:5500")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:5500")
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("UP");
+    }
+
+    @Test
+    void testFallbackBins_AllowsCorsOrigin() {
+        webTestClient.get()
+                .uri("http://localhost/fallback/bins")
+                .header("Origin", "http://localhost:5500")
+                .exchange()
+                .expectStatus().is5xxServerError()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:5500");
+    }
+
+    @Test
+    void testActuatorHealth_AllowsFileNullOrigin() {
+        webTestClient.get()
+                .uri("http://localhost/actuator/health")
+                .header("Origin", "null")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "null")
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("UP");
+    }
 }

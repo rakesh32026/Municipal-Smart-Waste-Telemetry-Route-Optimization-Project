@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoClean | Eureka & API Gateway (:8761 / :8080)</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body data-page="gateway">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <div class="shell-layout">
+        <aside id="appSidebar" class="sidebar"></aside>
+
+        <main class="main-content">
+            <header id="appTopbar" class="topbar"></header>
+
+            <div id="modeBanner" class="mode-banner hidden">
+                <div class="mode-banner-text">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="modeBannerMessage"></span>
+                </div>
+                <div class="mode-banner-actions">
+                    <button type="button" id="quickBannerLoginBtn" class="btn btn-sm btn-primary hidden" onclick="quickSignInAs('admin', 'admin123')">Quick Admin Sign In</button>
+                    <label class="demo-toggle">
+                        <input type="checkbox" id="demoFallbackToggle" onchange="toggleDemoFallbackMode(this.checked)">
+                        <span>Demo Fallback</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="two-col-grid">
+                <div>
+                    <!-- Live Diagnostics -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-heart-pulse"></i> Live Microservice Health &amp; Discovery</h3>
+                            <a href="http://localhost:8761" target="_blank" class="btn btn-sm btn-outline">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Eureka :8761
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <div class="server-diag-list">
+                                <div class="diag-row">
+                                    <div><strong>Eureka Registry</strong><div class="diag-sub"><code>http://localhost:8761</code></div></div>
+                                    <span class="badge badge-info" id="diagEurekaHealth">CHECKING</span>
+                                </div>
+                                <div class="diag-row">
+                                    <div><strong>API Gateway</strong><div class="diag-sub"><code>GET /actuator/health &bull; :8080</code></div></div>
+                                    <span class="badge badge-info" id="diagGatewayHealth">CHECKING</span>
+                                </div>
+                                <div class="diag-row">
+                                    <div><strong>Auth Server</strong><div class="diag-sub"><code>lb://AUTH-SERVICE &bull; :8081</code></div></div>
+                                    <span class="badge badge-info" id="diagAuthHealth">CHECKING</span>
+                                </div>
+                                <div class="diag-row">
+                                    <div><strong>Bin Monitoring</strong><div class="diag-sub"><code>lb://BIN-MONITORING-SERVICE &bull; :8082</code></div></div>
+                                    <span class="badge badge-info" id="diagBinHealth">CHECKING</span>
+                                </div>
+                                <div class="diag-row">
+                                    <div><strong>Collection Server</strong><div class="diag-sub"><code>lb://COLLECTION-SERVICE &bull; :8083</code></div></div>
+                                    <span class="badge badge-info" id="diagCollectionHealth">CHECKING</span>
+                                </div>
+                                <div class="diag-row">
+                                    <div><strong>Route Optimization</strong><div class="diag-sub"><code>lb://ROUTE-OPTIMIZATION-SERVICE &bull; :8084</code></div></div>
+                                    <span class="badge badge-info" id="diagRouteHealth">CHECKING</span>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-primary full-width" style="margin-top: 14px;" onclick="loadGatewayPageData()">
+                                <i class="fa-solid fa-rotate"></i> Probe All 6 Servers Now
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Security & RBAC Tester -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-shield-halved"></i> Live RBAC &amp; Security Verifier</h3>
+                            <span class="badge badge-success">Review Tool</span>
+                        </div>
+                        <div class="card-body">
+                            <p class="section-desc">Test Gateway &amp; microservice authorization responses live using your active session or no token.</p>
+                            <div style="display:flex; flex-direction:column; gap:8px;">
+                                <button type="button" class="btn btn-sm btn-outline" onclick="runSecurityProbe('unauth-bins')">
+                                    1. Test Unauthenticated Access (<code>GET /bins</code> without JWT &rarr; expects 401)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="runSecurityProbe('driver-route')">
+                                    2. Test Current Role on ADMIN Route (<code>POST /routes/generate</code> &rarr; 201 for ADMIN, 403 for DRIVER)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="runSecurityProbe('not-found')">
+                                    3. Test GlobalExceptionHandler (<code>GET /bins/999</code> &rarr; expects 404 or 401)
+                                </button>
+                            </div>
+                            <pre id="rbacProbeResult" class="token-code" style="margin-top:12px; max-height:140px;">Run a probe above to inspect exact HTTP status and JSON body...</pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Gateway API Log -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-terminal"></i> Cross-Page API Gateway Inspector</h3>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="clearApiLog()">Clear</button>
+                    </div>
+                    <div class="card-body">
+                        <p class="section-desc">Tracks all real HTTP requests made across Portal, Bins, Collections, and Routes pages.</p>
+                        <div id="apiLogContainer" class="api-log-list" style="max-height: 520px;"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="shared.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

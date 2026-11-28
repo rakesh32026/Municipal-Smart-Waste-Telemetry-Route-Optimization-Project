@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoClean | Collection Server (:8083)</title>
+    <link rel="stylesheet" href="styles.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body data-page="collections">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <div class="shell-layout">
+        <aside id="appSidebar" class="sidebar"></aside>
+
+        <main class="main-content">
+            <header id="appTopbar" class="topbar"></header>
+
+            <div id="modeBanner" class="mode-banner hidden">
+                <div class="mode-banner-text">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="modeBannerMessage"></span>
+                </div>
+                <div class="mode-banner-actions">
+                    <button type="button" id="quickBannerLoginBtn" class="btn btn-sm btn-primary hidden"
+                        onclick="quickSignInAs('admin', 'admin123')">Quick Admin Sign In</button>
+                    <label class="demo-toggle">
+                        <input type="checkbox" id="demoFallbackToggle" onchange="toggleDemoFallbackMode(this.checked)">
+                        <span>Demo Fallback</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="collectionsAuthGate"></div>
+
+            <div id="collectionsWorkspace" class="hidden">
+                <div id="collectionsRoleBanner" class="role-banner"></div>
+
+                <!-- ADMIN-only Multi-Bin Assignment Panel -->
+                <div class="card admin-only-el" id="adminDispatchCard">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-boxes-stacked"></i> Assign Multiple Bins to Driver (by Fill %)</h3>
+                        <span class="badge badge-success">ADMIN &bull; POST /collections/schedule</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="section-desc">
+                            Review all live bins with fill percentage and capacity, select one or multiple bins for a
+                            driver, and dispatch them together.
+                        </p>
+
+                        <div class="form-row">
+                            <div class="form-group flex-1">
+                                <label>Assign to Driver</label>
+                                <select id="dispatchDriverSelect" onchange="updateDispatchSelectionSummary()"></select>
+                            </div>
+                            <div class="form-group flex-1">
+                                <label>Assignment Notes</label>
+                                <input type="text" id="dispatchNotes" value="Scheduled municipal route pickup">
+                            </div>
+                        </div>
+
+                        <div class="multi-bin-toolbar">
+                            <button type="button" class="btn btn-sm btn-danger"
+                                onclick="selectDispatchBinsByThreshold(80)">
+                                <i class="fa-solid fa-triangle-exclamation"></i> Select Full (&ge;80%)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-warning"
+                                onclick="selectDispatchBinsByThreshold(60)">
+                                <i class="fa-solid fa-bell"></i> Select Alert &amp; Full (&ge;60%)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline"
+                                onclick="selectDispatchBinsByThreshold(0)">
+                                Select All Available
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="clearDispatchBinSelection()">
+                                Clear Selection
+                            </button>
+                        </div>
+
+                        <div id="dispatchBinsChecklist" class="bin-select-grid"></div>
+
+                        <div class="selection-summary-bar">
+                            <span id="dispatchSelectionSummary">0 bins selected</span>
+                            <button type="button" class="btn btn-accent" onclick="dispatchMultipleBins()">
+                                <i class="fa-solid fa-paper-plane"></i> Assign Selected Bins to Driver
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collections Table (Fleet for ADMIN, My Assigned Pickups for DRIVER) -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 id="collectionsTableTitle"><i class="fa-solid fa-truck-pickup"></i> Collection Tasks</h3>
+                        <div class="header-actions">
+                            <select id="collectionDriverFilter" class="filter-select admin-only-el"
+                                onchange="loadCollectionsPageData()">
+                                <option value="">All Drivers</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline"
+                                onclick="refreshCollectionsWorkspace()">
+                                <i class="fa-solid fa-rotate"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p class="section-desc">
+                            Once assigned, open <a href="routes.html"><strong>Route Optimization (:8084)</strong></a> to
+                            generate &amp; trigger the travel route for each allocated driver.
+                            Completing a task (<code>PUT /collections/{id}/status</code>) automatically resets that
+                            bin's fill level to <code>0%</code>.
+                        </p>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Bin &amp; Fill %</th>
+                                        <th>Driver Identity</th>
+                                        <th>Notes</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="collectionsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="shared.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
