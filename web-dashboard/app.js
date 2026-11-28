@@ -135,7 +135,10 @@ async function handleRegister(e) {
     try {
         const response = await fetch(`${GATEWAY_URL}/auth/register`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {})
+            },
             body: JSON.stringify({ username, password, email, role, fullName })
         });
 

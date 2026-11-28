@@ -11,6 +11,9 @@ import jakarta.annotation.PostConstruct;
 
 import com.ecoclean.auth.exception.BadRequestException;
 import com.ecoclean.auth.exception.ResourceNotFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -92,6 +95,15 @@ public class AuthService {
 
         if (!"DRIVER".equals(role) && !"ADMIN".equals(role)) {
             throw new BadRequestException("Invalid role '" + role + "'. Allowed roles are DRIVER or ADMIN.");
+        }
+
+        if ("ADMIN".equals(role)) {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            boolean isAdmin = auth != null && auth.isAuthenticated()
+                    && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            if (!isAdmin) {
+                throw new AccessDeniedException("Only authenticated ADMIN operators can register ADMIN accounts.");
+            }
         }
 
         User user = new User();
