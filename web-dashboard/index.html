@@ -141,7 +141,10 @@
                         <div class="token-box hidden" id="tokenBox">
                             <div class="token-header">
                                 <span><i class="fa-solid fa-shield-halved"></i> Active Bearer Token</span>
-                                <button onclick="copyToken()" class="btn-icon" title="Copy Token"><i class="fa-regular fa-copy"></i></button>
+                                <div style="display:flex; gap:6px; align-items:center;">
+                                    <button onclick="copyToken()" class="btn-icon" title="Copy Token"><i class="fa-regular fa-copy"></i></button>
+                                    <button onclick="logout()" class="btn-icon" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+                                </div>
                             </div>
                             <div class="token-code" id="tokenString">Bearer ...</div>
                             <div class="token-details" id="tokenDetails">Role: ADMIN | Valid: True</div>

@@ -1,8 +1,10 @@
 package com.ecoclean.bin.controller;
 
+import com.ecoclean.bin.dto.BinCreateRequest;
 import com.ecoclean.bin.dto.TelemetryRequest;
 import com.ecoclean.bin.entity.Bin;
 import com.ecoclean.bin.service.BinService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,8 +32,8 @@ public class BinController {
     }
 
     @PostMapping
-    public ResponseEntity<Bin> createBin(@RequestBody Bin bin) {
-        return ResponseEntity.ok(binService.createBin(bin));
+    public ResponseEntity<Bin> createBin(@jakarta.validation.Valid @RequestBody BinCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(binService.createBin(request));
     }
 
     @PostMapping("/{id}/telemetry")
@@ -48,6 +50,12 @@ public class BinController {
     @PutMapping("/{id}/empty")
     public ResponseEntity<Bin> emptyBin(@PathVariable("id") Long id) {
         return ResponseEntity.ok(binService.emptyBin(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteBin(@PathVariable("id") Long id) {
+        binService.deleteBin(id);
+        return ResponseEntity.noContent().build();
     }
 }
 

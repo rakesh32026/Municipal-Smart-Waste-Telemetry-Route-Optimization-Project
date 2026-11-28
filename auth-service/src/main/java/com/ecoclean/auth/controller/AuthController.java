@@ -7,6 +7,7 @@ import com.ecoclean.auth.entity.User;
 import com.ecoclean.auth.security.JwtService;
 import com.ecoclean.auth.service.AuthService;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,9 +32,8 @@ public class AuthController {
     public ResponseEntity<AuthResponse> register(
             @jakarta.validation.Valid @RequestBody RegisterRequest request) {
 
-        return ResponseEntity.ok(
-                authService.register(request)
-        );
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(authService.register(request));
     }
 
     @PostMapping("/login")

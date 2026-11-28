@@ -97,7 +97,8 @@ class RouteOptimizationServiceApplicationTests {
         Mockito.when(mockClient.getBinDetails(2L)).thenReturn(nearBin);
 
         RouteService spatialService = new RouteService(routeRepository, mockClient, new ObjectMapper());
-        // Pass far bin first; starting near Midtown (40.7588, -73.9851) should reorder nearBin (2) before farBin (4)
+        // Pass far bin first; starting near Midtown (40.7588, -73.9851) should reorder
+        // nearBin (2) before farBin (4)
         Route route = spatialService.generateRoute(new RouteRequest(2L, List.of(4L, 2L), 40.7588, -73.9851));
 
         Assertions.assertEquals("2,4", route.getAssignedBins());

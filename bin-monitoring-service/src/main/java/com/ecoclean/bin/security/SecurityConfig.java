@@ -1,5 +1,6 @@
 package com.ecoclean.bin.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,8 +16,11 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Stateless security and RBAC rules for bin-monitoring-service.
@@ -27,6 +31,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final ServiceJwtAuthFilter authFilter;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public SecurityConfig(ServiceJwtAuthFilter authFilter) {
         this.authFilter = authFilter;
@@ -39,20 +44,8 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((req, res, e) -> {
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    res.getWriter().write(String.format(
-                        "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication required\",\"path\":\"%s\"}",
-                        req.getRequestURI()));
-                })
-                .accessDeniedHandler((req, res, e) -> {
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    res.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    res.getWriter().write(String.format(
-                        "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied: insufficient role\",\"path\":\"%s\"}",
-                        req.getRequestURI()));
-                })
+                .authenticationEntryPoint((req, res, e) -> writeSecurityError(res, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "Authentication required", req.getRequestURI()))
+                .accessDeniedHandler((req, res, e) -> writeSecurityError(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Access denied: insufficient role", req.getRequestURI()))
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/**", "/error", "/h2-console/**").permitAll()
@@ -66,6 +59,18 @@ public class SecurityConfig {
         return http.build();
     }
 
+    private void writeSecurityError(HttpServletResponse res, int status, String error, String message, String path) throws java.io.IOException {
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        res.setStatus(status);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", LocalDateTime.now().toString());
+        body.put("status", status);
+        body.put("error", error);
+        body.put("message", message);
+        body.put("path", path);
+        objectMapper.writeValue(res.getOutputStream(), body);
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -77,3 +82,4 @@ public class SecurityConfig {
         return source;
     }
 }
+

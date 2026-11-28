@@ -3,17 +3,23 @@ package com.ecoclean.route.service;
 import com.ecoclean.route.client.BinServiceClient;
 import com.ecoclean.route.client.BinServiceClient.BinSummary;
 import com.ecoclean.route.dto.RouteRequest;
+import com.ecoclean.route.dto.RouteResponse;
+import com.ecoclean.route.dto.RouteResponse.Waypoint;
 import com.ecoclean.route.entity.Route;
 import com.ecoclean.route.exception.BadRequestException;
 import com.ecoclean.route.exception.ResourceNotFoundException;
 import com.ecoclean.route.repository.RouteRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +72,7 @@ public class RouteService {
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found: " + routeId));
     }
 
+    @Transactional
     public Route generateRoute(RouteRequest request) {
         List<Long> rawBinIds = (request.getBinIds() != null && !request.getBinIds().isEmpty())
                 ? request.getBinIds().stream().distinct().toList()
@@ -98,6 +105,7 @@ public class RouteService {
         return routeRepository.save(route);
     }
 
+    @Transactional
     public Route updateRouteStatus(Long routeId, String status) {
         if (status == null || status.isBlank()) {
             throw new BadRequestException("Route status is required");
@@ -110,6 +118,43 @@ public class RouteService {
         Route route = getRouteById(routeId);
         route.setRouteStatus(normalized);
         return routeRepository.save(route);
+    }
+
+    @Transactional
+    public void deleteRoute(Long routeId) {
+        Route route = getRouteById(routeId);
+        routeRepository.delete(route);
+    }
+
+    public RouteResponse toRouteResponse(Route route) {
+        List<Long> binList = (route.getAssignedBins() == null || route.getAssignedBins().isBlank())
+                ? Collections.emptyList()
+                : Arrays.stream(route.getAssignedBins().split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .map(Long::parseLong)
+                        .toList();
+
+        List<Waypoint> waypoints = Collections.emptyList();
+        if (route.getWaypointsJson() != null && !route.getWaypointsJson().isBlank()) {
+            try {
+                waypoints = objectMapper.readValue(
+                        route.getWaypointsJson(), new TypeReference<List<Waypoint>>() {});
+            } catch (JsonProcessingException ignored) {
+                waypoints = Collections.emptyList();
+            }
+        }
+
+        return RouteResponse.builder()
+                .routeId(route.getRouteId())
+                .driverId(route.getDriverId())
+                .assignedBins(binList)
+                .routeStatus(route.getRouteStatus())
+                .totalDistanceKm(route.getTotalDistanceKm())
+                .estimatedTimeMinutes(route.getEstimatedTimeMinutes())
+                .waypoints(waypoints)
+                .createdAt(route.getCreatedAt())
+                .build();
     }
 
     public List<Route> getRoutesByDriver(Long driverId) {

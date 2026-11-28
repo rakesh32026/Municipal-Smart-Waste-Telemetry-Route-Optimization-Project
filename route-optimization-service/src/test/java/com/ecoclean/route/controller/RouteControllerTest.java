@@ -31,133 +31,148 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class RouteControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+        @Autowired
+        private ObjectMapper objectMapper;
 
-    @Value("${jwt.secret:EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}")
-    private String jwtSecret;
+        @Value("${jwt.secret:EcoCleanSecretKeyForJWTAuthentication2026VerySecureWithMinimum256BitsLengthForHMACSHA256}")
+        private String jwtSecret;
 
-    private String tokenFor(String username, String role) {
-        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-        return "Bearer " + Jwts.builder()
-                .subject(username)
-                .claim("role", role)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 600_000))
-                .signWith(key)
-                .compact();
-    }
+        private String tokenFor(String username, String role) {
+                SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+                return "Bearer " + Jwts.builder()
+                                .subject(username)
+                                .claim("role", role)
+                                .issuedAt(new Date())
+                                .expiration(new Date(System.currentTimeMillis() + 600_000))
+                                .signWith(key)
+                                .compact();
+        }
 
-    @Test
-    void testGetAllRoutes_Unauthenticated_Returns401() throws Exception {
-        mockMvc.perform(get("/routes"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Unauthorized"));
-    }
+        @Test
+        void testGetAllRoutes_Unauthenticated_Returns401() throws Exception {
+                mockMvc.perform(get("/routes"))
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(jsonPath("$.error").value("Unauthorized"));
+        }
 
-    @Test
-    void testGetAllRoutes_Returns200() throws Exception {
-        MvcResult result = mockMvc.perform(get("/routes")
-                        .header("Authorization", tokenFor("driver1", "DRIVER")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andReturn();
+        @Test
+        void testGetAllRoutes_Returns200() throws Exception {
+                MvcResult result = mockMvc.perform(get("/routes")
+                                .header("Authorization", tokenFor("driver1", "DRIVER")))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$").isArray())
+                                .andReturn();
 
-        assertThat(result.getResponse().getContentAsString()).contains("assignedBins");
-    }
+                assertThat(result.getResponse().getContentAsString()).contains("assignedBins");
+        }
 
-    @Test
-    void testGetRouteById_Success_Returns200() throws Exception {
-        mockMvc.perform(get("/routes/1")
-                        .header("Authorization", tokenFor("driver1", "DRIVER")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.routeId").value(1));
-    }
+        @Test
+        void testGetRouteById_Success_Returns200() throws Exception {
+                mockMvc.perform(get("/routes/1")
+                                .header("Authorization", tokenFor("driver1", "DRIVER")))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.routeId").value(1));
+        }
 
-    @Test
-    void testGetRouteById_NotFound_Returns404() throws Exception {
-        mockMvc.perform(get("/routes/9999")
-                        .header("Authorization", tokenFor("admin", "ADMIN")))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("Resource Not Found"));
-    }
+        @Test
+        void testGetRouteById_NotFound_Returns404() throws Exception {
+                mockMvc.perform(get("/routes/9999")
+                                .header("Authorization", tokenFor("admin", "ADMIN")))
+                                .andExpect(status().isNotFound())
+                                .andExpect(jsonPath("$.error").value("Resource Not Found"));
+        }
 
-    @Test
-    void testGenerateRoute_Success_Returns200() throws Exception {
-        RouteRequest req = new RouteRequest(2L, List.of(2L, 4L), 40.7588, -73.9851);
+        @Test
+        void testGenerateRoute_Success_Returns201WithRouteResponse() throws Exception {
+                RouteRequest req = new RouteRequest(2L, List.of(2L, 4L), 40.7588, -73.9851);
 
-        mockMvc.perform(post("/routes/generate")
-                        .header("Authorization", tokenFor("admin", "ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.driverId").value(2))
-                .andExpect(jsonPath("$.routeStatus").value("PLANNED"))
-                .andExpect(jsonPath("$.totalDistanceKm").isNumber());
-    }
+                MvcResult result = mockMvc.perform(post("/routes/generate")
+                                .header("Authorization", tokenFor("admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(req)))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.driverId").value(2))
+                                .andExpect(jsonPath("$.routeStatus").value("PLANNED"))
+                                .andExpect(jsonPath("$.totalDistanceKm").isNumber())
+                                .andExpect(jsonPath("$.assignedBins").isArray())
+                                .andExpect(jsonPath("$.waypoints").isArray())
+                                .andReturn();
 
-    @Test
-    void testGenerateRoute_DriverRole_Returns403() throws Exception {
-        RouteRequest req = new RouteRequest(2L, List.of(2L, 4L), 40.7588, -73.9851);
+                Long createdId = objectMapper.readTree(result.getResponse().getContentAsString()).get("routeId")
+                                .asLong();
+                assertThat(createdId).isPositive();
 
-        mockMvc.perform(post("/routes/generate")
-                        .header("Authorization", tokenFor("driver1", "DRIVER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("Forbidden"));
-    }
+                mockMvc.perform(delete("/routes/" + createdId)
+                                .header("Authorization", tokenFor("driver1", "DRIVER")))
+                                .andExpect(status().isForbidden());
 
-    @Test
-    void testGenerateRoute_ValidationFailure_EmptyBinIds_Returns400() throws Exception {
-        RouteRequest req = new RouteRequest(2L, Collections.emptyList(), 40.7588, -73.9851);
+                mockMvc.perform(delete("/routes/" + createdId)
+                                .header("Authorization", tokenFor("admin", "ADMIN")))
+                                .andExpect(status().isNoContent());
+        }
 
-        mockMvc.perform(post("/routes/generate")
-                        .header("Authorization", tokenFor("admin", "ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Validation Error"));
-    }
+        @Test
+        void testGenerateRoute_DriverRole_Returns403() throws Exception {
+                RouteRequest req = new RouteRequest(2L, List.of(2L, 4L), 40.7588, -73.9851);
 
-    @Test
-    void testUpdateStatus_Returns200() throws Exception {
-        mockMvc.perform(put("/routes/1/status")
-                        .header("Authorization", tokenFor("driver1", "DRIVER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("status", "COMPLETED"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.routeStatus").value("COMPLETED"));
-    }
+                mockMvc.perform(post("/routes/generate")
+                                .header("Authorization", tokenFor("driver1", "DRIVER"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(req)))
+                                .andExpect(status().isForbidden())
+                                .andExpect(jsonPath("$.error").value("Forbidden"));
+        }
 
-    @Test
-    void testGetRoutesByDriver_Returns200() throws Exception {
-        mockMvc.perform(get("/routes/driver/2")
-                        .header("Authorization", tokenFor("driver1", "DRIVER")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray());
-    }
+        @Test
+        void testGenerateRoute_ValidationFailure_EmptyBinIds_Returns400() throws Exception {
+                RouteRequest req = new RouteRequest(2L, Collections.emptyList(), 40.7588, -73.9851);
 
-    @Test
-    void testUpdateStatus_MissingStatus_Returns400() throws Exception {
-        mockMvc.perform(put("/routes/1/status")
-                        .header("Authorization", tokenFor("driver1", "DRIVER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Bad Request"));
-    }
+                mockMvc.perform(post("/routes/generate")
+                                .header("Authorization", tokenFor("admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(req)))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.error").value("Validation Error"));
+        }
 
-    @Test
-    void testUpdateStatus_InvalidStatus_Returns400() throws Exception {
-        mockMvc.perform(put("/routes/1/status")
-                        .header("Authorization", tokenFor("driver1", "DRIVER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("status", "INVALID"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Bad Request"));
-    }
+        @Test
+        void testUpdateStatus_Returns200() throws Exception {
+                mockMvc.perform(put("/routes/1/status")
+                                .header("Authorization", tokenFor("driver1", "DRIVER"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of("status", "COMPLETED"))))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.routeStatus").value("COMPLETED"));
+        }
+
+        @Test
+        void testGetRoutesByDriver_Returns200() throws Exception {
+                mockMvc.perform(get("/routes/driver/2")
+                                .header("Authorization", tokenFor("driver1", "DRIVER")))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$").isArray());
+        }
+
+        @Test
+        void testUpdateStatus_MissingStatus_Returns400() throws Exception {
+                mockMvc.perform(put("/routes/1/status")
+                                .header("Authorization", tokenFor("driver1", "DRIVER"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.error").value("Bad Request"));
+        }
+
+        @Test
+        void testUpdateStatus_InvalidStatus_Returns400() throws Exception {
+                mockMvc.perform(put("/routes/1/status")
+                                .header("Authorization", tokenFor("driver1", "DRIVER"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of("status", "INVALID"))))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.error").value("Bad Request"));
+        }
 }
