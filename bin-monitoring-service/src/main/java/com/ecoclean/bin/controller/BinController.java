@@ -36,7 +36,7 @@ public class BinController {
 
     @PostMapping("/{id}/telemetry")
     public ResponseEntity<Bin> updateTelemetry(@PathVariable("id") Long id,
-                                               @RequestBody TelemetryRequest request) {
+                                               @jakarta.validation.Valid @RequestBody TelemetryRequest request) {
         return ResponseEntity.ok(binService.updateTelemetry(id, request));
     }
 

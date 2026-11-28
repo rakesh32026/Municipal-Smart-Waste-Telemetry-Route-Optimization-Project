@@ -1,6 +1,8 @@
 package com.ecoclean.collection.client;
 
 import com.ecoclean.collection.dto.BinResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +12,7 @@ import org.springframework.web.client.RestTemplate;
 @Service
 public class BinServiceClient {
 
+    private static final Logger log = LoggerFactory.getLogger(BinServiceClient.class);
     private final RestTemplate restTemplate;
     private static final String BIN_SERVICE_URL = "http://BIN-MONITORING-SERVICE/bins";
 
@@ -21,7 +24,7 @@ public class BinServiceClient {
         try {
             return restTemplate.getForObject(BIN_SERVICE_URL + "/" + binId, BinResponse.class);
         } catch (Exception e) {
-            // Fallback object if bin service is offline or starting up
+            log.warn("Could not fetch bin {} details from bin-monitoring-service: {}", binId, e.getMessage());
             return BinResponse.builder()
                     .binId(binId)
                     .location("Unknown / Fallback Location")
@@ -35,7 +38,7 @@ public class BinServiceClient {
         try {
             restTemplate.put(BIN_SERVICE_URL + "/" + binId + "/empty", null);
         } catch (Exception e) {
-            // Ignore offline fallback
+            log.warn("Could not reset bin {} fill level in bin-monitoring-service: {}", binId, e.getMessage());
         }
     }
 }

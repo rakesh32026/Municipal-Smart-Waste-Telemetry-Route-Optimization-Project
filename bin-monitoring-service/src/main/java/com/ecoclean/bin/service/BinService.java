@@ -1,9 +1,12 @@
 package com.ecoclean.bin.service;
 
+import com.ecoclean.bin.client.CollectionServiceClient;
 import com.ecoclean.bin.dto.TelemetryRequest;
 import com.ecoclean.bin.entity.Bin;
+import com.ecoclean.bin.exception.BadRequestException;
 import com.ecoclean.bin.repository.BinRepository;
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -12,10 +15,19 @@ import java.util.List;
 @Service
 public class BinService {
 
+    private static final double FULL_THRESHOLD = 80.0;
+
     private final BinRepository binRepository;
+    private final CollectionServiceClient collectionServiceClient;
 
     public BinService(BinRepository binRepository) {
+        this(binRepository, null);
+    }
+
+    @Autowired
+    public BinService(BinRepository binRepository, CollectionServiceClient collectionServiceClient) {
         this.binRepository = binRepository;
+        this.collectionServiceClient = collectionServiceClient;
     }
 
     @PostConstruct
@@ -69,12 +81,17 @@ public class BinService {
 
     public Bin getBinById(Long binId) {
         return binRepository.findById(binId)
-                .orElseThrow(() -> new RuntimeException("Bin not found with ID: " + binId));
+            .orElseThrow(() -> new com.ecoclean.bin.exception.ResourceNotFoundException("Bin not found with ID: " + binId));
     }
 
     public Bin createBin(Bin bin) {
+        if (bin == null || bin.getLocation() == null || bin.getLocation().isBlank()) {
+            throw new BadRequestException("Bin location is required");
+        }
         if (bin.getFillLevel() == null) {
             bin.setFillLevel(0.0);
+        } else if (bin.getFillLevel() < 0.0 || bin.getFillLevel() > 100.0) {
+            throw new BadRequestException("Fill level must be between 0.0 and 100.0");
         }
         return binRepository.save(bin);
     }
@@ -83,7 +100,11 @@ public class BinService {
         Bin bin = getBinById(binId);
         bin.setFillLevel(request.getFillLevel());
         bin.setLastUpdated(LocalDateTime.now());
-        return binRepository.save(bin);
+        Bin saved = binRepository.save(bin);
+        if (saved.getFillLevel() != null && saved.getFillLevel() >= FULL_THRESHOLD && collectionServiceClient != null) {
+            collectionServiceClient.requestAutomatedPickup(saved.getBinId(), saved.getFillLevel());
+        }
+        return saved;
     }
 
     public List<Bin> getOverflowingBins() {

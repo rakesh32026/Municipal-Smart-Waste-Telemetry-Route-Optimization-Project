@@ -31,7 +31,7 @@ public class CollectionController {
     }
 
     @PostMapping("/schedule")
-    public ResponseEntity<CollectionTask> schedulePickup(@RequestBody PickupRequest request) {
+    public ResponseEntity<CollectionTask> schedulePickup(@jakarta.validation.Valid @RequestBody PickupRequest request) {
         return ResponseEntity.ok(collectionService.schedulePickup(request));
     }
 

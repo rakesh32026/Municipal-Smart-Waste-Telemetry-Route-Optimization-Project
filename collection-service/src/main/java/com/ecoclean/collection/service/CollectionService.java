@@ -3,15 +3,20 @@ package com.ecoclean.collection.service;
 import com.ecoclean.collection.client.BinServiceClient;
 import com.ecoclean.collection.dto.PickupRequest;
 import com.ecoclean.collection.entity.CollectionTask;
+import com.ecoclean.collection.exception.BadRequestException;
 import com.ecoclean.collection.repository.CollectionRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class CollectionService {
+
+    private static final Set<String> VALID_STATUSES = Set.of(
+            "REQUESTED", "DISPATCHED", "IN_PROGRESS", "COMPLETED", "CANCELLED");
 
     private final CollectionRepository collectionRepository;
     private final BinServiceClient binServiceClient;
@@ -24,17 +29,18 @@ public class CollectionService {
     @PostConstruct
     public void initSeedCollections() {
         if (collectionRepository.count() == 0) {
-            // Seed initial collection tasks for high-fill bins
+            // Seed initial collection tasks aligned with auth-service driver IDs
+            // (driver1=2, driver2=3)
             collectionRepository.save(CollectionTask.builder()
                     .binId(2L) // Downtown Metro Terminal (85.5%)
-                    .driverId(1L) // Driver John
+                    .driverId(2L) // driver1 - John EcoDriver
                     .status("DISPATCHED")
                     .notes("High urgency collection at metro terminal")
                     .build());
 
             collectionRepository.save(CollectionTask.builder()
                     .binId(4L) // Harbor Bay Promenade (91.0%)
-                    .driverId(2L) // Driver Sarah
+                    .driverId(3L) // driver2 - Sarah CleanRoute
                     .status("REQUESTED")
                     .notes("Promenade overflow warning")
                     .build());
@@ -47,7 +53,8 @@ public class CollectionService {
 
     public CollectionTask getCollectionById(Long collectionId) {
         return collectionRepository.findById(collectionId)
-                .orElseThrow(() -> new RuntimeException("Collection task not found: " + collectionId));
+                .orElseThrow(() -> new com.ecoclean.collection.exception.ResourceNotFoundException(
+                        "Collection task not found: " + collectionId));
     }
 
     public CollectionTask schedulePickup(PickupRequest request) {
@@ -61,10 +68,18 @@ public class CollectionService {
     }
 
     public CollectionTask updateTaskStatus(Long collectionId, String status) {
+        if (status == null || status.isBlank()) {
+            throw new BadRequestException("Task status is required");
+        }
+        String normalized = status.trim().toUpperCase();
+        if (!VALID_STATUSES.contains(normalized)) {
+            throw new BadRequestException("Invalid task status: " + status);
+        }
+
         CollectionTask task = getCollectionById(collectionId);
-        task.setStatus(status.toUpperCase());
-        
-        if ("COMPLETED".equalsIgnoreCase(status)) {
+        task.setStatus(normalized);
+
+        if ("COMPLETED".equals(normalized)) {
             task.setCompletedAt(LocalDateTime.now());
             // Trigger inter-service call to Bin Service to reset fill level
             binServiceClient.emptyBin(task.getBinId());
@@ -81,4 +96,3 @@ public class CollectionService {
         return collectionRepository.findByStatus(status.toUpperCase());
     }
 }
-
