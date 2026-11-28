@@ -9,6 +9,8 @@ import com.ecoclean.auth.security.JwtService;
 
 import jakarta.annotation.PostConstruct;
 
+import com.ecoclean.auth.exception.BadRequestException;
+import com.ecoclean.auth.exception.ResourceNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -77,26 +79,34 @@ public class AuthService {
 
     // REGISTER
     public AuthResponse register(RegisterRequest request) {
+        String username = request.getUsername().trim();
 
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new RuntimeException("Username is already taken!");
+        if (userRepository.existsByUsername(username)) {
+            throw new BadRequestException("Username is already taken!");
         }
 
         String role = (request.getRole() != null
                 && !request.getRole().isBlank())
-                ? request.getRole().toUpperCase()
+                ? request.getRole().trim().toUpperCase()
                 : "DRIVER";
+
+        if (!"DRIVER".equals(role) && !"ADMIN".equals(role)) {
+            throw new BadRequestException("Invalid role '" + role + "'. Allowed roles are DRIVER or ADMIN.");
+        }
 
         User user = new User();
 
-        user.setUsername(request.getUsername());
+        user.setUsername(username);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setEmail(request.getEmail());
+        String email = (request.getEmail() != null && !request.getEmail().isBlank())
+                ? request.getEmail().trim()
+                : username + "@ecoclean.org";
+        user.setEmail(email);
         user.setRole(role);
         user.setFullName(
-                request.getFullName() != null
-                        ? request.getFullName()
-                        : request.getUsername()
+                request.getFullName() != null && !request.getFullName().isBlank()
+                        ? request.getFullName().trim()
+                        : username
         );
 
         User savedUser = userRepository.save(user);
@@ -122,7 +132,7 @@ public class AuthService {
 
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() ->
-                        new RuntimeException(
+                        new ResourceNotFoundException(
                                 "User not found with username: "
                                         + request.getUsername()
                         )
@@ -132,7 +142,7 @@ public class AuthService {
                 request.getPassword(),
                 user.getPassword()
         )) {
-            throw new RuntimeException("Invalid credentials!");
+            throw new BadRequestException("Invalid credentials!");
         }
 
         String token = jwtService.generateToken(
@@ -162,7 +172,7 @@ public class AuthService {
 
         return userRepository.findByUsername(username)
                 .orElseThrow(() ->
-                        new RuntimeException(
+                        new ResourceNotFoundException(
                                 "User not found: " + username
                         )
                 );

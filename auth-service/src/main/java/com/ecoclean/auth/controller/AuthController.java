@@ -29,7 +29,7 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
-            @RequestBody RegisterRequest request) {
+            @jakarta.validation.Valid @RequestBody RegisterRequest request) {
 
         return ResponseEntity.ok(
                 authService.register(request)
@@ -38,14 +38,14 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
-            @RequestBody LoginRequest request) {
+            @jakarta.validation.Valid @RequestBody LoginRequest request) {
 
         return ResponseEntity.ok(
                 authService.login(request)
         );
     }
 
-    @GetMapping("/drivers")
+    @GetMapping({"/drivers", "/driver"})
     public ResponseEntity<List<User>> getDrivers() {
 
         return ResponseEntity.ok(

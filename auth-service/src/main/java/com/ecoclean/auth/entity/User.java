@@ -56,6 +56,7 @@ public class User {
     public void setUsername(String username) {
         this.username = username;
     }
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getPassword() {
         return password;
     }
