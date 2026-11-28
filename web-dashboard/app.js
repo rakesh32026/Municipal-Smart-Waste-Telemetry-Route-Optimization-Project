@@ -97,12 +97,23 @@ async function handleLogin(e) {
             initAuthUI();
             await Promise.all([loadBinsData(), loadCollectionsData(), loadDriversData()]);
             alert(`JWT Authentication Successful! Logged in as ${data.username} (${data.role})`);
-        } else {
+        } else if (response.status >= 500) {
             fallbackMockLogin(username);
+        } else {
+            const errData = await response.json().catch(() => ({}));
+            alert(`Login failed (${response.status}): ${errData.message || 'Invalid credentials'}`);
         }
     } catch (err) {
         fallbackMockLogin(username);
     }
+}
+
+function logout() {
+    authToken = '';
+    currentUser = null;
+    localStorage.removeItem('ecoclean_token');
+    localStorage.removeItem('ecoclean_user');
+    initAuthUI();
 }
 
 function fallbackMockLogin(username, role = null, fullName = null) {
@@ -157,8 +168,12 @@ async function handleRegister(e) {
             localStorage.setItem('ecoclean_user', JSON.stringify(currentUser));
             initAuthUI();
             alert(`🎉 User "${username}" (${role}) registered successfully! JWT Token issued.`);
-        } else {
+        } else if (response.status >= 500) {
             fallbackMockLogin(username, role, fullName);
+        } else {
+            const errData = await response.json().catch(() => ({}));
+            alert(`Registration rejected (${response.status}): ${errData.message || 'Check input or permissions'}`);
+            return;
         }
     } catch (err) {
         fallbackMockLogin(username, role, fullName);
@@ -237,6 +252,36 @@ function renderBins(bins) {
     document.getElementById('statNormalBins').textContent = normalCount;
     document.getElementById('statAlertBins').textContent = alertCount;
     document.getElementById('statFullBins').textContent = fullCount;
+
+    updateBinDropdowns(mockBins);
+}
+
+function updateBinDropdowns(bins) {
+    if (!bins || bins.length === 0) return;
+
+    const telemetrySelect = document.getElementById('telemetryBinSelect');
+    if (telemetrySelect) {
+        const prev = telemetrySelect.value;
+        telemetrySelect.innerHTML = bins.map(b =>
+            `<option value="${b.binId}">Bin #${b.binId} - ${escapeHtml(b.location)} (${Number(b.fillLevel).toFixed(1)}%)</option>`
+        ).join('');
+        if (prev && bins.some(b => String(b.binId) === String(prev))) {
+            telemetrySelect.value = prev;
+        }
+    }
+
+    const dispatchSelect = document.getElementById('dispatchBinSelect');
+    if (dispatchSelect) {
+        const prev = dispatchSelect.value;
+        const prioritized = bins.filter(b => b.fillLevel >= 60.0);
+        const list = prioritized.length > 0 ? prioritized : bins;
+        dispatchSelect.innerHTML = list.map(b =>
+            `<option value="${b.binId}">Bin #${b.binId} - ${escapeHtml(b.location)} (${Number(b.fillLevel).toFixed(1)}%)</option>`
+        ).join('');
+        if (prev && list.some(b => String(b.binId) === String(prev))) {
+            dispatchSelect.value = prev;
+        }
+    }
 }
 
 function filterOverflowingBins() {

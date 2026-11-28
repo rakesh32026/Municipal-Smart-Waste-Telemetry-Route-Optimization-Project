@@ -1,8 +1,9 @@
 package com.ecoclean.route.controller;
 
 import com.ecoclean.route.dto.RouteRequest;
-import com.ecoclean.route.entity.Route;
+import com.ecoclean.route.dto.RouteResponse;
 import com.ecoclean.route.service.RouteService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,30 +22,40 @@ public class RouteController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Route>> getAllRoutes() {
-        return ResponseEntity.ok(routeService.getAllRoutes());
+    public ResponseEntity<List<RouteResponse>> getAllRoutes() {
+        return ResponseEntity.ok(routeService.getAllRoutes().stream()
+                .map(routeService::toRouteResponse)
+                .toList());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Route> getRouteById(@PathVariable("id") Long id) {
-        return ResponseEntity.ok(routeService.getRouteById(id));
+    public ResponseEntity<RouteResponse> getRouteById(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(routeService.toRouteResponse(routeService.getRouteById(id)));
     }
 
     @PostMapping("/generate")
-    public ResponseEntity<Route> generateRoute(@jakarta.validation.Valid @RequestBody RouteRequest request) {
-        return ResponseEntity.ok(routeService.generateRoute(request));
+    public ResponseEntity<RouteResponse> generateRoute(@jakarta.validation.Valid @RequestBody RouteRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(routeService.toRouteResponse(routeService.generateRoute(request)));
     }
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<Route> updateStatus(@PathVariable("id") Long id,
-                                             @RequestBody Map<String, String> body) {
+    public ResponseEntity<RouteResponse> updateStatus(@PathVariable("id") Long id,
+            @RequestBody Map<String, String> body) {
         String status = body.get("status");
-        return ResponseEntity.ok(routeService.updateRouteStatus(id, status));
+        return ResponseEntity.ok(routeService.toRouteResponse(routeService.updateRouteStatus(id, status)));
     }
 
     @GetMapping("/driver/{driverId}")
-    public ResponseEntity<List<Route>> getRoutesByDriver(@PathVariable("driverId") Long driverId) {
-        return ResponseEntity.ok(routeService.getRoutesByDriver(driverId));
+    public ResponseEntity<List<RouteResponse>> getRoutesByDriver(@PathVariable("driverId") Long driverId) {
+        return ResponseEntity.ok(routeService.getRoutesByDriver(driverId).stream()
+                .map(routeService::toRouteResponse)
+                .toList());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteRoute(@PathVariable("id") Long id) {
+        routeService.deleteRoute(id);
+        return ResponseEntity.noContent().build();
     }
 }
-

@@ -35,3 +35,4 @@ class BinToCollectionContractTest {
         server.verify();
     }
 }
+

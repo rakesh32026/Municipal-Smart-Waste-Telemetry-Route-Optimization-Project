@@ -84,17 +84,29 @@ class CollectionControllerTest {
     }
 
     @Test
-    void testSchedulePickup_Success_Returns200() throws Exception {
+    void testSchedulePickup_Success_Returns201() throws Exception {
         PickupRequest req = new PickupRequest(4L, 2L, "Scheduled promenade task");
 
-        mockMvc.perform(post("/collections/schedule")
+        MvcResult result = mockMvc.perform(post("/collections/schedule")
                         .header("Authorization", tokenFor("admin", "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.binId").value(4))
                 .andExpect(jsonPath("$.driverId").value(2))
-                .andExpect(jsonPath("$.status").value("DISPATCHED"));
+                .andExpect(jsonPath("$.status").value("DISPATCHED"))
+                .andReturn();
+
+        Long createdId = objectMapper.readTree(result.getResponse().getContentAsString()).get("collectionId").asLong();
+        assertThat(createdId).isPositive();
+
+        mockMvc.perform(delete("/collections/" + createdId)
+                        .header("Authorization", tokenFor("driver1", "DRIVER")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/collections/" + createdId)
+                        .header("Authorization", tokenFor("admin", "ADMIN")))
+                .andExpect(status().isNoContent());
     }
 
     @Test

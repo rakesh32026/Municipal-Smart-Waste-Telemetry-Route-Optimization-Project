@@ -10,7 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Client for retrieving bin coordinates and metadata from bin-monitoring-service via Eureka.
+ * Client for retrieving bin coordinates and metadata from
+ * bin-monitoring-service via Eureka.
  */
 @Service
 public class BinServiceClient {
@@ -49,30 +50,39 @@ public class BinServiceClient {
         public Long getBinId() {
             return binId;
         }
+
         public void setBinId(Long binId) {
             this.binId = binId;
         }
+
         public String getLocation() {
             return location;
         }
+
         public void setLocation(String location) {
             this.location = location;
         }
+
         public Double getFillLevel() {
             return fillLevel;
         }
+
         public void setFillLevel(Double fillLevel) {
             this.fillLevel = fillLevel;
         }
+
         public Double getLatitude() {
             return latitude;
         }
+
         public void setLatitude(Double latitude) {
             this.latitude = latitude;
         }
+
         public Double getLongitude() {
             return longitude;
         }
+
         public void setLongitude(Double longitude) {
             this.longitude = longitude;
         }
@@ -91,7 +101,8 @@ class RestTemplateConfig {
         return rt;
     }
 
-    public static org.springframework.http.client.ClientHttpRequestInterceptor internalServiceInterceptor(String serviceSecret) {
+    public static org.springframework.http.client.ClientHttpRequestInterceptor internalServiceInterceptor(
+            String serviceSecret) {
         return (request, body, execution) -> {
             request.getHeaders().set("X-Internal-Service-Secret", serviceSecret);
             return execution.execute(request, body);

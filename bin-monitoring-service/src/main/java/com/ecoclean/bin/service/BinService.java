@@ -1,6 +1,7 @@
 package com.ecoclean.bin.service;
 
 import com.ecoclean.bin.client.CollectionServiceClient;
+import com.ecoclean.bin.dto.BinCreateRequest;
 import com.ecoclean.bin.dto.TelemetryRequest;
 import com.ecoclean.bin.entity.Bin;
 import com.ecoclean.bin.exception.BadRequestException;
@@ -8,6 +9,7 @@ import com.ecoclean.bin.repository.BinRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -84,6 +86,22 @@ public class BinService {
             .orElseThrow(() -> new com.ecoclean.bin.exception.ResourceNotFoundException("Bin not found with ID: " + binId));
     }
 
+    @Transactional
+    public Bin createBin(BinCreateRequest request) {
+        if (request == null || request.getLocation() == null || request.getLocation().isBlank()) {
+            throw new BadRequestException("Bin location is required");
+        }
+        Bin bin = Bin.builder()
+                .location(request.getLocation().trim())
+                .fillLevel(request.getFillLevel() != null ? request.getFillLevel() : 0.0)
+                .capacityLiters(request.getCapacityLiters() != null ? request.getCapacityLiters() : 240)
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .build();
+        return createBin(bin);
+    }
+
+    @Transactional
     public Bin createBin(Bin bin) {
         if (bin == null || bin.getLocation() == null || bin.getLocation().isBlank()) {
             throw new BadRequestException("Bin location is required");
@@ -96,6 +114,7 @@ public class BinService {
         return binRepository.save(bin);
     }
 
+    @Transactional
     public Bin updateTelemetry(Long binId, TelemetryRequest request) {
         Bin bin = getBinById(binId);
         bin.setFillLevel(request.getFillLevel());
@@ -111,12 +130,19 @@ public class BinService {
         return binRepository.findByFillLevelGreaterThanEqual(80.0);
     }
 
+    @Transactional
     public Bin emptyBin(Long binId) {
         Bin bin = getBinById(binId);
         bin.setFillLevel(0.0);
         bin.setStatus("NORMAL");
         bin.setLastUpdated(LocalDateTime.now());
         return binRepository.save(bin);
+    }
+
+    @Transactional
+    public void deleteBin(Long binId) {
+        Bin bin = getBinById(binId);
+        binRepository.delete(bin);
     }
 }
 

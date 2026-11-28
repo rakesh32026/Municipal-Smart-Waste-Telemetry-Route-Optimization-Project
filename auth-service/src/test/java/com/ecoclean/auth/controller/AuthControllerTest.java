@@ -36,12 +36,13 @@ class AuthControllerTest {
     @Test
     void testRegister_Success() throws Exception {
         String uniqueUsername = "mvcuser_" + System.currentTimeMillis();
-        RegisterRequest req = new RegisterRequest(uniqueUsername, "password123", uniqueUsername + "@ecoclean.org", "DRIVER", "MVC User");
+        RegisterRequest req = new RegisterRequest(uniqueUsername, "password123", uniqueUsername + "@ecoclean.org",
+                "DRIVER", "MVC User");
 
         MvcResult result = mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isOk())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.username").value(uniqueUsername))
                 .andReturn();
@@ -54,8 +55,8 @@ class AuthControllerTest {
         RegisterRequest req = new RegisterRequest("", "password123", "mvc@ecoclean.org", "DRIVER", "MVC User");
 
         mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"));
     }
@@ -65,8 +66,8 @@ class AuthControllerTest {
         LoginRequest req = new LoginRequest("admin", "admin123");
 
         mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
@@ -77,8 +78,8 @@ class AuthControllerTest {
         LoginRequest req = new LoginRequest("admin", "wrongPassword");
 
         mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Bad Request"));
     }
@@ -86,7 +87,7 @@ class AuthControllerTest {
     @Test
     void testValidateToken_InvalidToken_Returns400() throws Exception {
         mockMvc.perform(get("/auth/validate")
-                        .param("token", "invalid.jwt.token"))
+                .param("token", "invalid.jwt.token"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.valid").value(false));
     }
@@ -96,19 +97,20 @@ class AuthControllerTest {
         RegisterRequest req = new RegisterRequest("bademailuser", "password123", "not-an-email", "DRIVER", "Bad Email");
 
         mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"));
     }
 
     @Test
     void testRegister_InvalidRole_Returns400() throws Exception {
-        RegisterRequest req = new RegisterRequest("badroleuser", "password123", "badrole@ecoclean.org", "SUPERUSER", "Bad Role");
+        RegisterRequest req = new RegisterRequest("badroleuser", "password123", "badrole@ecoclean.org", "SUPERUSER",
+                "Bad Role");
 
         mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Bad Request"));
     }
@@ -116,26 +118,28 @@ class AuthControllerTest {
     @Test
     void testRegister_AdminWithoutAdminAuth_Returns403() throws Exception {
         String uniqueUsername = "unauthadmin_" + System.currentTimeMillis();
-        RegisterRequest req = new RegisterRequest(uniqueUsername, "password123", uniqueUsername + "@ecoclean.org", "ADMIN", "Unauth Admin");
+        RegisterRequest req = new RegisterRequest(uniqueUsername, "password123", uniqueUsername + "@ecoclean.org",
+                "ADMIN", "Unauth Admin");
 
         mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Forbidden"));
     }
 
     @Test
-    void testRegister_AdminWithAdminAuth_Returns200() throws Exception {
+    void testRegister_AdminWithAdminAuth_Returns201() throws Exception {
         String adminToken = jwtService.generateToken("admin", "ADMIN", 1L);
         String uniqueUsername = "authadmin_" + System.currentTimeMillis();
-        RegisterRequest req = new RegisterRequest(uniqueUsername, "password123", uniqueUsername + "@ecoclean.org", "ADMIN", "Auth Admin");
+        RegisterRequest req = new RegisterRequest(uniqueUsername, "password123", uniqueUsername + "@ecoclean.org",
+                "ADMIN", "Auth Admin");
 
         mockMvc.perform(post("/auth/register")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isOk())
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
@@ -151,7 +155,7 @@ class AuthControllerTest {
         String driverToken = jwtService.generateToken("driver1", "DRIVER", 2L);
 
         MvcResult result = mockMvc.perform(get("/auth/drivers")
-                        .header("Authorization", "Bearer " + driverToken))
+                .header("Authorization", "Bearer " + driverToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andReturn();

@@ -19,6 +19,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 
@@ -46,10 +47,13 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    String json = String.format(
-                        "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied: insufficient role\",\"path\":\"%s\"}",
-                        request.getRequestURI());
-                    response.getWriter().write(json);
+                    java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+                    body.put("timestamp", java.time.LocalDateTime.now().toString());
+                    body.put("status", 403);
+                    body.put("error", "Forbidden");
+                    body.put("message", "Access denied: insufficient role");
+                    body.put("path", request.getRequestURI());
+                    new ObjectMapper().writeValue(response.getOutputStream(), body);
                 })
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

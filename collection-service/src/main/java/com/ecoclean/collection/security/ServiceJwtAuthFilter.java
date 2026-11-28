@@ -88,3 +88,4 @@ public class ServiceJwtAuthFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authToken);
     }
 }
+

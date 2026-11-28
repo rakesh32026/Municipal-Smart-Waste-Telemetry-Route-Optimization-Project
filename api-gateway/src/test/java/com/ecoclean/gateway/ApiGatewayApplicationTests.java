@@ -125,4 +125,20 @@ class ApiGatewayApplicationTests {
                 .jsonPath("$.status").isEqualTo(403)
                 .jsonPath("$.error").isEqualTo("Forbidden");
     }
+
+    @Test
+    void testAuthenticatedRoute_WhenDownstreamUnavailable_ReturnsFallback503() {
+        String adminToken = createToken("admin", "ADMIN");
+
+        webTestClient.get()
+                .uri("/bins")
+                .header("Authorization", "Bearer " + adminToken)
+                .exchange()
+                .expectStatus().is5xxServerError()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(503)
+                .jsonPath("$.error").isEqualTo("Service Unavailable")
+                .jsonPath("$.message").value(msg ->
+                        assertThat((String) msg).contains("Bin Monitoring Service is temporarily unavailable"));
+    }
 }

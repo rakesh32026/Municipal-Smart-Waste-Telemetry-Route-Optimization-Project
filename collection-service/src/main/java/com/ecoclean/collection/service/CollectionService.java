@@ -7,6 +7,7 @@ import com.ecoclean.collection.exception.BadRequestException;
 import com.ecoclean.collection.repository.CollectionRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -57,6 +58,7 @@ public class CollectionService {
                         "Collection task not found: " + collectionId));
     }
 
+    @Transactional
     public CollectionTask schedulePickup(PickupRequest request) {
         CollectionTask task = CollectionTask.builder()
                 .binId(request.getBinId())
@@ -67,6 +69,7 @@ public class CollectionService {
         return collectionRepository.save(task);
     }
 
+    @Transactional
     public CollectionTask updateTaskStatus(Long collectionId, String status) {
         if (status == null || status.isBlank()) {
             throw new BadRequestException("Task status is required");
@@ -86,6 +89,12 @@ public class CollectionService {
         }
 
         return collectionRepository.save(task);
+    }
+
+    @Transactional
+    public void deleteCollection(Long collectionId) {
+        CollectionTask task = getCollectionById(collectionId);
+        collectionRepository.delete(task);
     }
 
     public List<CollectionTask> getTasksByDriver(Long driverId) {

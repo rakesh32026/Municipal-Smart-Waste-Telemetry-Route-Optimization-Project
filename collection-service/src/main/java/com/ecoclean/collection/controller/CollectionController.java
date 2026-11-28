@@ -3,6 +3,7 @@ package com.ecoclean.collection.controller;
 import com.ecoclean.collection.dto.PickupRequest;
 import com.ecoclean.collection.entity.CollectionTask;
 import com.ecoclean.collection.service.CollectionService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,7 +33,7 @@ public class CollectionController {
 
     @PostMapping("/schedule")
     public ResponseEntity<CollectionTask> schedulePickup(@jakarta.validation.Valid @RequestBody PickupRequest request) {
-        return ResponseEntity.ok(collectionService.schedulePickup(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(collectionService.schedulePickup(request));
     }
 
     @PutMapping("/{id}/status")
@@ -45,6 +46,12 @@ public class CollectionController {
     @GetMapping("/driver/{driverId}")
     public ResponseEntity<List<CollectionTask>> getTasksByDriver(@PathVariable("driverId") Long driverId) {
         return ResponseEntity.ok(collectionService.getTasksByDriver(driverId));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCollection(@PathVariable("id") Long id) {
+        collectionService.deleteCollection(id);
+        return ResponseEntity.noContent().build();
     }
 }
 
