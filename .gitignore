@@ -1,0 +1,19 @@
+# IDE & Editor metadata
+.metadata/
+.vscode/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.factorypath
+
+# Maven build outputs
+target/
+**/target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
